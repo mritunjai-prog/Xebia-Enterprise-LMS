@@ -484,124 +484,143 @@ export const Login = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-md p-4"
             onClick={() => setShowForgot(false)}
           >
-            {/* my-auto + max-h keeps the popup fully visible and centered even
-                on short viewports — tall content scrolls INSIDE the modal
-                instead of being clipped off-screen. */}
+            {/* REDESIGNED popup: gradient header band, numbered step timeline,
+                prominent gradient CTA. my-auto + max-h keeps it fully visible
+                and centered even on short viewports — tall content scrolls
+                INSIDE the modal instead of being clipped off-screen.
+                Esc / backdrop click / X all close it. */}
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              initial={{ opacity: 0, scale: 0.94, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              exit={{ opacity: 0, scale: 0.94, y: 18 }}
+              transition={{ type: "spring", duration: 0.4, bounce: 0.16 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md my-auto max-h-[92vh] overflow-y-auto bg-white dark:bg-[#15151f] rounded-3xl border border-gray-200 dark:border-[#2e2e3e] shadow-2xl p-7"
+              className="w-full max-w-md my-auto max-h-[92vh] overflow-y-auto bg-white dark:bg-[#15151f] rounded-[28px] ring-1 ring-black/5 dark:ring-white/10 shadow-[0_30px_90px_-20px_rgba(108,29,95,0.55)]"
               role="dialog"
               aria-modal="true"
               aria-label="Forgot your password"
             >
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-[#6C1D5F]/10 dark:bg-[#84117C]/20 flex items-center justify-center">
-                    <KeyRound className="w-5 h-5 text-[#6C1D5F] dark:text-[#D4A0D0]" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-black text-neutral-900 dark:text-white">Forgot your password?</h3>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">
-                      Resets are admin-assisted — no OTP, no SMS.
-                    </p>
-                  </div>
-                </div>
+              {/* Gradient header band */}
+              <div className="relative overflow-hidden rounded-t-[28px] bg-gradient-to-br from-[#6C1D5F] via-[#84117C] to-[#3f0d38] px-7 pb-5 pt-6">
+                <div className="pointer-events-none absolute -right-12 -top-14 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-16 -left-10 h-36 w-36 rounded-full bg-[#01AC9F]/20 blur-2xl" />
                 <button
                   type="button"
                   onClick={() => setShowForgot(false)}
-                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-[#2e2e3e] transition-colors cursor-pointer"
+                  aria-label="Close"
+                  className="absolute right-4 top-4 cursor-pointer rounded-xl bg-white/10 p-2 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="h-4 w-4" />
                 </button>
-              </div>
-
-              <ol className="space-y-2.5 mb-5">
-                {[
-                  "Contact your LMS Administrator on the details below.",
-                  "Share your registered email and full name — the Admin verifies your identity.",
-                  "The Admin resets your password and shares a temporary one.",
-                  "Sign in with it — you'll be asked to set your own password immediately.",
-                ].map((step, i) => (
-                  <li key={i} className="flex items-start gap-2.5 text-[13px] text-neutral-600 dark:text-neutral-300 font-medium">
-                    <span className="shrink-0 w-5 h-5 rounded-full bg-[#01AC9F]/15 text-[#01AC9F] text-[10px] font-black flex items-center justify-center mt-0.5">
-                      {i + 1}
-                    </span>
-                    {step}
-                  </li>
-                ))}
-              </ol>
-
-              <div className="space-y-2.5">
-                {(supportContact?.supportEmail || supportContact?.supportPhone || supportContact?.supportWhatsapp) ? (
-                  <>
-                    {supportContact?.supportEmail && (
-                      <a
-                        href={`mailto:${supportContact.supportEmail}?subject=${encodeURIComponent("LMS password reset request")}`}
-                        className="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2e2e3e] hover:border-[#6C1D5F] dark:hover:border-[#84117C] transition-all group"
-                      >
-                        <Mail className="w-4 h-4 text-[#6C1D5F] dark:text-[#D4A0D0]" />
-                        <div className="min-w-0">
-                          <p className="text-[10px] uppercase font-black tracking-wider text-neutral-400">Email</p>
-                          <p className="text-sm font-bold text-neutral-800 dark:text-white truncate group-hover:text-[#6C1D5F] dark:group-hover:text-[#D4A0D0]">
-                            {supportContact.supportEmail}
-                          </p>
-                        </div>
-                      </a>
-                    )}
-                    {supportContact?.supportPhone && (
-                      <a
-                        href={`tel:${supportContact.supportPhone}`}
-                        className="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2e2e3e] hover:border-[#01AC9F] transition-all group"
-                      >
-                        <Phone className="w-4 h-4 text-[#01AC9F]" />
-                        <div className="min-w-0">
-                          <p className="text-[10px] uppercase font-black tracking-wider text-neutral-400">Phone</p>
-                          <p className="text-sm font-bold text-neutral-800 dark:text-white truncate">{supportContact.supportPhone}</p>
-                        </div>
-                      </a>
-                    )}
-                    {supportContact?.supportWhatsapp && (
-                      <a
-                        href={`https://wa.me/${String(supportContact.supportWhatsapp).replace(/[^\d]/g, "")}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2e2e3e] hover:border-emerald-500 transition-all group"
-                      >
-                        <MessageCircle className="w-4 h-4 text-emerald-500" />
-                        <div className="min-w-0">
-                          <p className="text-[10px] uppercase font-black tracking-wider text-neutral-400">WhatsApp</p>
-                          <p className="text-sm font-bold text-neutral-800 dark:text-white truncate">{supportContact.supportWhatsapp}</p>
-                        </div>
-                      </a>
-                    )}
-                  </>
-                ) : (
-                  <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20">
-                    <p className="text-[13px] font-semibold text-amber-700 dark:text-amber-400">
-                      Contact your LMS Administrator directly for a password reset.
+                <div className="relative flex items-center gap-3.5">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/15">
+                    <KeyRound className="h-6 w-6 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-black leading-tight text-white">Forgot your password?</h3>
+                    <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-white/70">
+                      Admin-assisted reset · no OTP, no SMS
                     </p>
                   </div>
-                )}
-                {supportContact?.note && (
-                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 font-medium leading-relaxed px-1">
-                    {supportContact.note}
-                  </p>
-                )}
+                </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowForgot(false)}
-                className="mt-5 w-full py-3 rounded-2xl bg-[#6C1D5F] hover:bg-[#84117C] text-white text-sm font-black uppercase tracking-wide transition-all cursor-pointer"
-              >
-                Got it
-              </button>
+              <div className="px-7 pb-7 pt-5">
+                {/* How it works — step timeline */}
+                <ol className="mb-6">
+                  {[
+                    "Contact your LMS Administrator on the details below.",
+                    "Share your registered email and full name — the Admin verifies your identity.",
+                    "The Admin resets your password and shares a temporary one.",
+                    "Sign in with it — you'll be asked to set your own password immediately.",
+                  ].map((step, i, arr) => (
+                    <li key={i} className="relative flex items-start gap-3.5 pb-4 last:pb-0">
+                      {i < arr.length - 1 && (
+                        <span className="absolute bottom-0 left-[11px] top-6 w-px bg-gray-200 dark:bg-[#2e2e3e]" />
+                      )}
+                      <span className="relative z-10 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#6C1D5F] to-[#84117C] text-[10px] font-black text-white shadow-sm">
+                        {i + 1}
+                      </span>
+                      <p className="pt-0.5 text-[13px] font-medium leading-snug text-neutral-600 dark:text-neutral-300">
+                        {step}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+
+                {/* Support contact rows */}
+                <div className="space-y-2.5">
+                  {(supportContact?.supportEmail || supportContact?.supportPhone || supportContact?.supportWhatsapp) ? (
+                    <>
+                      {supportContact?.supportEmail && (
+                        <a
+                          href={`mailto:${supportContact.supportEmail}?subject=${encodeURIComponent("LMS password reset request")}`}
+                          className="group flex items-center gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-3 transition-all hover:border-[#6C1D5F] dark:border-[#2e2e3e] dark:bg-[#1a1a2e] dark:hover:border-[#84117C]"
+                        >
+                          <Mail className="h-4 w-4 text-[#6C1D5F] dark:text-[#D4A0D0]" />
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-neutral-400">Email</p>
+                            <p className="truncate text-sm font-bold text-neutral-800 group-hover:text-[#6C1D5F] dark:text-white dark:group-hover:text-[#D4A0D0]">
+                              {supportContact.supportEmail}
+                            </p>
+                          </div>
+                        </a>
+                      )}
+                      {supportContact?.supportPhone && (
+                        <a
+                          href={`tel:${supportContact.supportPhone}`}
+                          className="group flex items-center gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-3 transition-all hover:border-[#01AC9F] dark:border-[#2e2e3e] dark:bg-[#1a1a2e]"
+                        >
+                          <Phone className="h-4 w-4 text-[#01AC9F]" />
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-neutral-400">Phone</p>
+                            <p className="truncate text-sm font-bold text-neutral-800 dark:text-white">{supportContact.supportPhone}</p>
+                          </div>
+                        </a>
+                      )}
+                      {supportContact?.supportWhatsapp && (
+                        <a
+                          href={`https://wa.me/${String(supportContact.supportWhatsapp).replace(/[^\d]/g, "")}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="group flex items-center gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-3 transition-all hover:border-emerald-500 dark:border-[#2e2e3e] dark:bg-[#1a1a2e]"
+                        >
+                          <MessageCircle className="h-4 w-4 text-emerald-500" />
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-neutral-400">WhatsApp</p>
+                            <p className="truncate text-sm font-bold text-neutral-800 dark:text-white">{supportContact.supportWhatsapp}</p>
+                          </div>
+                        </a>
+                      )}
+                    </>
+                  ) : (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 dark:border-amber-500/20 dark:bg-amber-500/10">
+                      <p className="text-[13px] font-semibold text-amber-700 dark:text-amber-400">
+                        Contact your LMS Administrator directly for a password reset.
+                      </p>
+                    </div>
+                  )}
+                  {supportContact?.note && (
+                    <p className="px-1 text-[11px] font-medium leading-relaxed text-neutral-500 dark:text-neutral-400">
+                      {supportContact.note}
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowForgot(false)}
+                  className="mt-6 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-[#6C1D5F] to-[#84117C] py-3.5 text-sm font-black uppercase tracking-wide text-white shadow-lg shadow-[#6C1D5F]/25 transition-all hover:from-[#84117C] hover:to-[#9e1691] active:scale-[0.99]"
+                >
+                  Got it — I'll contact the Admin
+                </button>
+                <p className="mt-3 text-center text-[10px] font-medium text-neutral-400 dark:text-neutral-500">
+                  Press Esc or click outside to close
+                </p>
+              </div>
             </motion.div>
           </motion.div>
         )}

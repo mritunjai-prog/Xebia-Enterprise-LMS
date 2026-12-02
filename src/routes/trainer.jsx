@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { UnifiedLayout } from "@/components/layout/unified-layout";
 import { useLMS } from "@/context/LMSContext";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 export const Route = createFileRoute("/trainer")({
   component: TrainerLayout,
@@ -12,11 +12,13 @@ function TrainerLayout() {
   const navigate = useNavigate();
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
+  // useLayoutEffect (not useEffect): gate decided BEFORE first paint, so the
+  // `return null` first render never shows as a white flash after login.
+  useLayoutEffect(() => {
     setMounted(true);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!mounted) return;
     // Forced first-login password change (admin-created accounts + admin
     // resets): redirect to the change-password screen until it's completed.

@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useLayoutEffect } from "react";
 import { UnifiedLayout } from "@/components/layout/unified-layout";
 
 export const Route = createFileRoute("/admin")({
@@ -10,7 +10,10 @@ function AdminLayout() {
   const [authorizedForUi, setAuthorizedForUi] = useState(false);
   const navigate = useNavigate();
 
-  useEffect(() => {
+  // useLayoutEffect (not useEffect): the gate decision is applied BEFORE the
+  // browser paints, so the `return null` first render never becomes a visible
+  // white flash after login.
+  useLayoutEffect(() => {
     try {
       const token = localStorage.getItem("lms_token");
       const user = JSON.parse(localStorage.getItem("session") || "null");
