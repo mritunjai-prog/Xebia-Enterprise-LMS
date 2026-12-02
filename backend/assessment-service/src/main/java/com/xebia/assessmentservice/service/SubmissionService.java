@@ -20,6 +20,11 @@ public class SubmissionService {
         return submissionRepository.findByStudentId(studentId);
     }
 
+    /** Single lookup used by ownership-checked grading updates. */
+    public Submission getById(String id) {
+        return submissionRepository.findById(id).orElse(null);
+    }
+
     public Submission createSubmission(Submission submission) {
         return submissionRepository.save(submission);
     }

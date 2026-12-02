@@ -24,6 +24,14 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: 6379
 
+lms:
+  jwt:
+    secret: ${JWT_SECRET:}
+    issuer: ${JWT_ISSUER:enterprise-lms}
+    access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:60}
+  services:
+    batch-service-url: ${SERVICES_BATCH:http://batch-service:8085}
+
 groq:
   api:
     key: ${GROQ_API_KEY:default}

@@ -19,3 +19,9 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer.value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
 management.endpoints.web.exposure.include: health,info,metrics
+
+lms:
+  jwt:
+    secret: ${JWT_SECRET:}
+    issuer: ${JWT_ISSUER:enterprise-lms}
+    access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:60}
