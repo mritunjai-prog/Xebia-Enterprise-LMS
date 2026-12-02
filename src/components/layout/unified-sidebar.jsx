@@ -68,6 +68,7 @@ const navConfig = Object.freeze({
     Object.freeze({ name: "Curriculum", href: "/admin/curriculum", icon: Layers }),
     Object.freeze({ name: "Events", href: "/admin/events", icon: CalendarDays }),
     Object.freeze({ name: "Users", href: "/admin/users", icon: Users }),
+    Object.freeze({ name: "Support Contact", href: "/admin/support", icon: MessageSquare }),
     Object.freeze({ isDivider: true, name: "Batch Management" }),
     Object.freeze({ name: "Overview", href: "/admin/batches", icon: LayoutDashboard, section: "batch" }),
     Object.freeze({ name: "Analytics", href: "/admin/batches/analytics", icon: PieChart, section: "batch" }),

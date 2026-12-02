@@ -1,8 +1,24 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useLMS } from "../context/LMSContext";
+import { AuthService } from "../services/api";
 import { toast } from "../components/Toast";
-import { ShieldCheck, GraduationCap, ArrowRight, Sparkles, Moon, Sun, Layers } from "lucide-react";
+import {
+  ShieldCheck,
+  GraduationCap,
+  ArrowRight,
+  Sparkles,
+  Moon,
+  Sun,
+  Layers,
+  Mail,
+  Phone,
+  MessageCircle,
+  KeyRound,
+  X,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export const Login = () => {
@@ -11,7 +27,47 @@ export const Login = () => {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("teacher");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Quick Access cards come from the PUBLIC demo-accounts endpoint (safe
+  // fields only) — workspace data is auth-gated and unavailable pre-login.
+  const [demoAccounts, setDemoAccounts] = useState([]);
+  // Forgot Password: admin-assisted reset (no OTP/SMS) — the modal shows the
+  // Admin-configured support contact (email/phone/WhatsApp).
+  const [showForgot, setShowForgot] = useState(false);
+  const [supportContact, setSupportContact] = useState(null);
+  // Show/hide toggle for the password field.
+  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
+
+  // Close the Forgot-Password modal with Escape (accessibility).
+  useEffect(() => {
+    if (!showForgot) return undefined;
+    const onKey = (event) => {
+      if (event.key === "Escape") setShowForgot(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showForgot]);
+
+  useEffect(() => {
+    let alive = true;
+    AuthService.getDemoAccounts()
+      .then((list) => {
+        if (alive && Array.isArray(list)) setDemoAccounts(list);
+      })
+      .catch(() => {
+        /* quick access disabled or backend unreachable — cards fall back below */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const openForgotPassword = () => {
+    setShowForgot(true);
+    AuthService.getSupportContact()
+      .then((contact) => setSupportContact(contact))
+      .catch(() => setSupportContact(null)); // fall back to generic instructions
+  };
 
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
@@ -22,17 +78,21 @@ export const Login = () => {
 
     setIsSubmitting(true);
     try {
-      const user = await login(email, password);
-      toast.add("Login successful. Welcome back.", "success");
-      if (user.mustChangePassword) {
-        navigate({ to: "/change-password" });
-      } else {
-        const actualRole = String(user.role).toLowerCase();
-        navigate({
-          to:
-            actualRole === "admin" ? "/admin" : actualRole === "teacher" ? "/trainer" : "/student",
-        });
+      // The selected portal tab is validated server-side against the account.
+      const user = await login(email, password, role);
+      // Forced first-login password change (admin-created accounts + admin
+      // resets): land on the change-password screen, portal stays locked.
+      if (user?.mustChangePassword) {
+        toast.add("Password set required — your Admin issued a temporary password.", "warning");
+        navigate({ to: "/change-password", replace: true });
+        return;
       }
+      toast.add("Login successful. Welcome back.", "success");
+      const actualRole = String(user.role).toLowerCase();
+      navigate({
+        to:
+          actualRole === "admin" ? "/admin" : actualRole === "teacher" ? "/trainer" : "/student",
+      });
     } catch (error) {
       toast.add(error?.message || "Invalid email or password", "error");
     } finally {
@@ -40,30 +100,50 @@ export const Login = () => {
     }
   };
 
-  const handleQuickLogin = (quickEmail, quickRole) => {
-    setEmail(quickEmail);
-    setRole(quickRole);
-    setPassword("");
-    toast.add("Account selected. Enter its password to continue.", "warning");
+  // One-click demo sign-in: switches the portal tab, auto-fills the seeded
+  // email and (while quick access is enabled) the demo password.
+  const handleQuickLogin = (account) => {
+    const portalRole =
+      account.role === "teacher" || account.role === "trainer"
+        ? "teacher"
+        : account.role === "admin"
+          ? "admin"
+          : "student";
+    setEmail(account.email);
+    setRole(portalRole);
+    setPassword(account.demoPassword || "");
+    toast.add(
+      account.demoPassword
+        ? `${account.name} selected — password auto-filled. Hit "Access Portal" to sign in.`
+        : "Account selected. Enter its password to continue.",
+      account.demoPassword ? "success" : "warning",
+    );
   };
 
-  const demoTeachers = teachers.slice(0, 3);
-  const demoStudents = students.slice(0, 3);
+  // Prefer the public demo-accounts endpoint; fall back to the locally cached
+  // portal lists (empty pre-login when quick access is disabled).
+  const demoTeachers = (demoAccounts.length
+    ? demoAccounts.filter((a) => a.role === "teacher" || a.role === "trainer")
+    : teachers
+  ).slice(0, 3);
+  const demoStudents = (demoAccounts.length
+    ? demoAccounts.filter((a) => a.role === "student")
+    : students
+  ).slice(0, 3);
+  const demoAdmins = demoAccounts.filter((a) => a.role === "admin");
 
   return (
     <div
       className={`min-h-screen w-full relative overflow-hidden transition-colors duration-500 ${theme === "dark" ? "dark bg-[#0a0510]" : "bg-[#f8f9fb]"}`}
     >
-      {/* 3D Animated Background Elements */}
+      {/* Static ambient background glow — the old infinite framer-motion
+          rotations (plus the spinning border) repainted huge blurred layers
+          every frame and slowed the page down; now fully static. */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <motion.div
-          animate={{ rotate: 360, scale: [1, 1.1, 1] }}
-          transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+        <div
           className="absolute -top-[20%] -left-[10%] w-[50vw] h-[50vw] rounded-full bg-gradient-to-br from-[#6C1D5F]/20 to-[#84117C]/30 dark:from-[#6C1D5F]/30 dark:to-primary blur-[100px]"
         />
-        <motion.div
-          animate={{ rotate: -360, scale: [1, 1.2, 1] }}
-          transition={{ duration: 25, repeat: Infinity, ease: "linear" }}
+        <div
           className="absolute -bottom-[20%] -right-[10%] w-[60vw] h-[60vw] rounded-full bg-gradient-to-tl from-[#01AC9F]/20 to-accent-2/20 dark:from-[#01AC9F]/20 dark:to-accent-2 blur-[120px]"
         />
       </div>
@@ -100,15 +180,6 @@ export const Login = () => {
       </motion.button>
 
       <div className="container mx-auto min-h-screen flex items-center justify-center p-4 relative z-10 perspective-[1000px]">
-        {/* Animated Border Light Layer */}
-        <div
-          className="absolute inset-[-3px] bg-gradient-to-r from-accent-2 via-primary to-[#01AC9F] rounded-[2.6rem] opacity-30 dark:opacity-50 blur-sm animate-spin"
-          style={{
-            clipPath: "polygon(0 0, 100% 0, 100% 100%, 0 100%)",
-            zIndex: -1,
-            animationDuration: "8s",
-          }}
-        />
 
         {/* Main Glassmorphism Card */}
         <motion.div
@@ -231,21 +302,41 @@ export const Login = () => {
 
                 {/* Password Input */}
                 <div className="space-y-2">
-                  <label
-                    htmlFor="login-password"
-                    className="block text-sm font-bold text-neutral-700 dark:text-neutral-200 ml-1"
-                  >
-                    Password
-                  </label>
-                  <input
-                    id="login-password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                    required
-                    className="w-full px-5 py-4 bg-white/70 dark:bg-[#1a1020]/50 backdrop-blur-md border border-neutral-300/80 dark:border-[#6C1D5F]/30 rounded-2xl text-base focus:outline-none focus:ring-4 focus:ring-[#6C1D5F]/20 dark:focus:ring-[#84117C]/30 focus:border-[#6C1D5F] dark:focus:border-[#84117C] dark:text-white transition-all shadow-sm"
-                  />
+                  <div className="flex items-center justify-between ml-1">
+                    <label
+                      htmlFor="login-password"
+                      className="block text-sm font-bold text-neutral-700 dark:text-neutral-200"
+                    >
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={openForgotPassword}
+                      className="text-xs font-bold text-[#6C1D5F] dark:text-[#D4A0D0] hover:underline cursor-pointer"
+                    >
+                      Forgot Password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="login-password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
+                      required
+                      className="w-full px-5 pr-14 py-4 bg-white/70 dark:bg-[#1a1020]/50 backdrop-blur-md border border-neutral-300/80 dark:border-[#6C1D5F]/30 rounded-2xl text-base focus:outline-none focus:ring-4 focus:ring-[#6C1D5F]/20 dark:focus:ring-[#84117C]/30 focus:border-[#6C1D5F] dark:focus:border-[#84117C] dark:text-white transition-all shadow-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      title={showPassword ? "Hide password" : "Show password"}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-neutral-400 hover:text-[#6C1D5F] dark:hover:text-[#D4A0D0] hover:bg-neutral-100/60 dark:hover:bg-[#2a1a2e]/60 transition-colors cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Submit Button */}
@@ -283,9 +374,9 @@ export const Login = () => {
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: 0.15 + idx * 0.05 }}
-                        key={t.id}
+                        key={t.email || t.id}
                         type="button"
-                        onClick={() => handleQuickLogin(t.email, "teacher")}
+                        onClick={() => handleQuickLogin({ ...t, role: t.role || "teacher" })}
                         className="w-full text-left p-2.5 rounded-2xl bg-white/50 dark:bg-[#2a1a2e]/60 backdrop-blur-sm border border-white/60 dark:border-[#6C1D5F]/30 hover:bg-white dark:hover:bg-[#3a2240] hover:border-[#6C1D5F] dark:hover:border-[#84117C] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-3 group"
                       >
                         <img
@@ -304,6 +395,11 @@ export const Login = () => {
                         </div>
                       </motion.button>
                     ))}
+                    {demoTeachers.length === 0 && (
+                      <p className="text-[10px] text-neutral-400 font-medium px-1">
+                        Sign-ups are admin-managed
+                      </p>
+                    )}
                   </div>
 
                   {/* Students Column */}
@@ -316,9 +412,9 @@ export const Login = () => {
                         initial={{ opacity: 0, x: 10 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: 0.15 + idx * 0.05 }}
-                        key={s.id}
+                        key={s.email || s.id}
                         type="button"
-                        onClick={() => handleQuickLogin(s.email, "student")}
+                        onClick={() => handleQuickLogin({ ...s, role: "student" })}
                         className="w-full text-left p-2.5 rounded-2xl bg-white/50 dark:bg-[#1a2a28]/60 backdrop-blur-sm border border-white/60 dark:border-[#01AC9F]/30 hover:bg-white dark:hover:bg-[#1e3532] hover:border-[#01AC9F] dark:hover:border-[#01AC9F] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-3 group"
                       >
                         <img
@@ -332,7 +428,7 @@ export const Login = () => {
                             {s.name.split(" ")[0]}
                           </p>
                           <p className="text-[10px] text-neutral-500 dark:text-[#a0c0bc] truncate font-medium">
-                            Batch {(s.batches && s.batches[0]) || "B1"}
+                            Student portal
                           </p>
                         </div>
                       </motion.button>
@@ -344,33 +440,172 @@ export const Login = () => {
                     <p className="text-[10px] text-neutral-500 dark:text-neutral-400 font-extrabold uppercase tracking-wider ml-1">
                       Admins
                     </p>
-                    <motion.button
-                      initial={{ opacity: 0, x: 10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.25 }}
-                      type="button"
-                      onClick={() => handleQuickLogin("admin@xebia.com", "admin")}
-                      className="w-full text-left p-2.5 rounded-2xl bg-white/50 dark:bg-[#2a1a30]/60 backdrop-blur-sm border border-white/60 dark:border-[#84117C]/30 hover:bg-white dark:hover:bg-[#3a2240] hover:border-[#84117C] dark:hover:border-[#FFACE8] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-3 group"
-                    >
-                      <div className="w-8 h-8 rounded-full shadow-sm bg-gradient-to-br from-[#84117C] to-[#6C1D5F] flex items-center justify-center text-white font-bold text-[10px]">
-                        A
-                      </div>
-                      <div className="truncate flex-1">
-                        <p className="font-extrabold text-neutral-800 dark:text-white truncate group-hover:text-[#84117C] dark:group-hover:text-[#FFACE8] transition-colors">
-                          Admin User
-                        </p>
-                        <p className="text-[10px] text-neutral-500 dark:text-[#c0a0c0] truncate font-medium">
-                          System Admin
-                        </p>
-                      </div>
-                    </motion.button>
+                    {(demoAdmins.length ? demoAdmins : [{ name: "Admin User", email: "admin@xebia.com", role: "admin" }]).map((a) => (
+                      <motion.button
+                        initial={{ opacity: 0, x: 10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.25 }}
+                        key={a.email || a.name}
+                        type="button"
+                        onClick={() => handleQuickLogin(a)}
+                        className="w-full text-left p-2.5 rounded-2xl bg-white/50 dark:bg-[#2a1a30]/60 backdrop-blur-sm border border-white/60 dark:border-[#84117C]/30 hover:bg-white dark:hover:bg-[#3a2240] hover:border-[#84117C] dark:hover:border-[#FFACE8] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-3 group"
+                      >
+                        <div className="w-8 h-8 rounded-full shadow-sm bg-gradient-to-br from-[#84117C] to-[#6C1D5F] flex items-center justify-center text-white font-bold text-[10px]">
+                          {(a.name || "A").charAt(0).toUpperCase()}
+                        </div>
+                        <div className="truncate flex-1">
+                          <p className="font-extrabold text-neutral-800 dark:text-white truncate group-hover:text-[#84117C] dark:group-hover:text-[#FFACE8] transition-colors">
+                            {a.name || "Admin User"}
+                          </p>
+                          <p className="text-[10px] text-neutral-500 dark:text-[#c0a0c0] truncate font-medium">
+                            System Admin
+                          </p>
+                        </div>
+                      </motion.button>
+                    ))}
                   </div>
                 </div>
+
+                {/* No public sign-up: accounts are provisioned by Admins only */}
+                <p className="text-[10px] text-neutral-400 dark:text-neutral-500 text-center font-medium leading-relaxed px-4">
+                  Accounts are created by your administrator — there is no public sign-up.
+                  Contact your Administrator for new Trainer or Student account access.
+                </p>
               </div>
             </div>
           </div>
         </motion.div>
       </div>
+
+      {/* ---------------- Forgot Password: admin-assisted reset (₹0) ---------------- */}
+      <AnimatePresence>
+        {showForgot && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+            onClick={() => setShowForgot(false)}
+          >
+            {/* my-auto + max-h keeps the popup fully visible and centered even
+                on short viewports — tall content scrolls INSIDE the modal
+                instead of being clipped off-screen. */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md my-auto max-h-[92vh] overflow-y-auto bg-white dark:bg-[#15151f] rounded-3xl border border-gray-200 dark:border-[#2e2e3e] shadow-2xl p-7"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Forgot your password"
+            >
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[#6C1D5F]/10 dark:bg-[#84117C]/20 flex items-center justify-center">
+                    <KeyRound className="w-5 h-5 text-[#6C1D5F] dark:text-[#D4A0D0]" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black text-neutral-900 dark:text-white">Forgot your password?</h3>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">
+                      Resets are admin-assisted — no OTP, no SMS.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowForgot(false)}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-[#2e2e3e] transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <ol className="space-y-2.5 mb-5">
+                {[
+                  "Contact your LMS Administrator on the details below.",
+                  "Share your registered email and full name — the Admin verifies your identity.",
+                  "The Admin resets your password and shares a temporary one.",
+                  "Sign in with it — you'll be asked to set your own password immediately.",
+                ].map((step, i) => (
+                  <li key={i} className="flex items-start gap-2.5 text-[13px] text-neutral-600 dark:text-neutral-300 font-medium">
+                    <span className="shrink-0 w-5 h-5 rounded-full bg-[#01AC9F]/15 text-[#01AC9F] text-[10px] font-black flex items-center justify-center mt-0.5">
+                      {i + 1}
+                    </span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
+
+              <div className="space-y-2.5">
+                {(supportContact?.supportEmail || supportContact?.supportPhone || supportContact?.supportWhatsapp) ? (
+                  <>
+                    {supportContact?.supportEmail && (
+                      <a
+                        href={`mailto:${supportContact.supportEmail}?subject=${encodeURIComponent("LMS password reset request")}`}
+                        className="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2e2e3e] hover:border-[#6C1D5F] dark:hover:border-[#84117C] transition-all group"
+                      >
+                        <Mail className="w-4 h-4 text-[#6C1D5F] dark:text-[#D4A0D0]" />
+                        <div className="min-w-0">
+                          <p className="text-[10px] uppercase font-black tracking-wider text-neutral-400">Email</p>
+                          <p className="text-sm font-bold text-neutral-800 dark:text-white truncate group-hover:text-[#6C1D5F] dark:group-hover:text-[#D4A0D0]">
+                            {supportContact.supportEmail}
+                          </p>
+                        </div>
+                      </a>
+                    )}
+                    {supportContact?.supportPhone && (
+                      <a
+                        href={`tel:${supportContact.supportPhone}`}
+                        className="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2e2e3e] hover:border-[#01AC9F] transition-all group"
+                      >
+                        <Phone className="w-4 h-4 text-[#01AC9F]" />
+                        <div className="min-w-0">
+                          <p className="text-[10px] uppercase font-black tracking-wider text-neutral-400">Phone</p>
+                          <p className="text-sm font-bold text-neutral-800 dark:text-white truncate">{supportContact.supportPhone}</p>
+                        </div>
+                      </a>
+                    )}
+                    {supportContact?.supportWhatsapp && (
+                      <a
+                        href={`https://wa.me/${String(supportContact.supportWhatsapp).replace(/[^\d]/g, "")}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-3 p-3 rounded-2xl bg-gray-50 dark:bg-[#1a1a2e] border border-gray-200 dark:border-[#2e2e3e] hover:border-emerald-500 transition-all group"
+                      >
+                        <MessageCircle className="w-4 h-4 text-emerald-500" />
+                        <div className="min-w-0">
+                          <p className="text-[10px] uppercase font-black tracking-wider text-neutral-400">WhatsApp</p>
+                          <p className="text-sm font-bold text-neutral-800 dark:text-white truncate">{supportContact.supportWhatsapp}</p>
+                        </div>
+                      </a>
+                    )}
+                  </>
+                ) : (
+                  <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20">
+                    <p className="text-[13px] font-semibold text-amber-700 dark:text-amber-400">
+                      Contact your LMS Administrator directly for a password reset.
+                    </p>
+                  </div>
+                )}
+                {supportContact?.note && (
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 font-medium leading-relaxed px-1">
+                    {supportContact.note}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowForgot(false)}
+                className="mt-5 w-full py-3 rounded-2xl bg-[#6C1D5F] hover:bg-[#84117C] text-white text-sm font-black uppercase tracking-wide transition-all cursor-pointer"
+              >
+                Got it
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

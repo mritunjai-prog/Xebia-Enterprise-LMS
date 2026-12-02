@@ -18,8 +18,11 @@ function AdminLayout() {
         navigate({ to: "/" });
         return;
       }
-      if (user.mustChangePassword) {
-        navigate({ to: "/change-password" });
+      // Forced first-login password change (admin-created Student/Trainer
+      // accounts + admin resets): nothing is accessible until it's done.
+      // Admin accounts are exempt (backend never sets the flag for them).
+      if (localStorage.getItem("lms_mcp") === "1") {
+        navigate({ to: "/change-password", replace: true });
         return;
       }
       setAuthorizedForUi(true);

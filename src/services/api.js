@@ -1,29 +1,17 @@
-import { TEMPORARY_STUDENT_ID } from "@/config/student-identity";
-
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080/api";
 
 /**
- * Standard fetch wrapper that automatically handles JSON and error states
+ * Standard fetch wrapper that automatically handles JSON and error states.
+ *
+ * Identity is NEVER sent by the client: the API Gateway validates the JWT
+ * and injects the verified X-User-Id / X-Tenant-Id / X-Roles headers
+ * downstream (client-supplied copies are stripped). The spoofable
+ * TEMPORARY_STUDENT_ID fallback is gone with the old pre-auth design.
  */
-function getActiveUserId() {
-  // The real logged-in user (session mirror maintained by LMSContext) takes
-  // precedence over the temporary constant, so per-user backend endpoints
-  // (enrollments, progress, ...) resolve the correct identity.
-  try {
-    const s = JSON.parse(localStorage.getItem("session") || "null");
-    if (s?.id) return s.id;
-  } catch {
-    /* ignore malformed session */
-  }
-  return TEMPORARY_STUDENT_ID;
-}
-
 async function fetchApi(endpoint, options = {}) {
   const token = typeof window !== "undefined" ? localStorage.getItem("lms_token") : null;
   const headers = {
     "Content-Type": "application/json",
-    "X-Tenant-Id": "123e4567-e89b-12d3-a456-426614174000",
-    "X-User-Id": getActiveUserId(),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };
@@ -32,6 +20,23 @@ async function fetchApi(endpoint, options = {}) {
     ...options,
     headers,
   });
+
+  // Global 401 interceptor: an expired/invalid session clears the stored
+  // token + session mirror and returns the user to the login page.
+  // Auth endpoints are excluded — a 401 there means wrong credentials
+  // (login) or wrong current password (change-password), not expiry.
+  if (response.status === 401 && !endpoint.includes("/auth/")) {
+    try {
+      localStorage.removeItem("lms_token");
+      localStorage.removeItem("session");
+    } catch {
+      /* storage unavailable */
+    }
+    if (typeof window !== "undefined" && window.location.pathname !== "/") {
+      window.location.assign("/");
+    }
+    throw new Error("Your session has expired. Please sign in again.");
+  }
 
   if (!response.ok) {
     let errorMsg = "An error occurred while fetching data";
@@ -135,21 +140,37 @@ export const CourseService = {
 };
 
 export const AuthService = {
-  login: (email, password) =>
+  // The selected portal tab (role) is sent so the backend validates the
+  // account against it — a Student cannot sign in through the Admin tab.
+  login: (email, password, role) =>
     fetchApi("/v1/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, role }),
     }),
+  // Public Quick-Access metadata for the seeded demo accounts (safe fields;
+  // demoPassword included only while quick access is enabled server-side).
+  getDemoAccounts: () => fetchApi("/v1/auth/demo-accounts", { cache: "no-store" }),
+  // Password change — voluntary (Settings) OR the mandatory first-login
+  // change. Either way it clears mustChangePassword and invalidates all
+  // existing sessions (tokenVersion bump) — sign in again afterwards.
   changePassword: (currentPassword, newPassword) =>
     fetchApi("/v1/auth/change-password", {
       method: "POST",
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
-  setTemporaryPassword: (userId, temporaryPassword) =>
-    fetchApi(`/v1/auth/admin/users/${userId}/temporary-password`, {
+  // Admin password reset (the only recovery path — no public forgot-password
+  // flow). newPassword OPTIONAL: omit/blank => backend generates a secure
+  // temporary password and returns it EXACTLY ONCE as { tempPassword }.
+  // Student/Trainer targets get mustChangePassword=true; all of the target's
+  // existing sessions are invalidated server-side.
+  setUserPassword: (userId, newPassword) =>
+    fetchApi(`/v1/auth/admin/users/${userId}/password`, {
       method: "POST",
-      body: JSON.stringify({ temporaryPassword }),
+      body: JSON.stringify(newPassword ? { newPassword } : {}),
     }),
+  // Public support contact for the Login page "Forgot Password" screen
+  // ({ supportEmail, supportPhone, supportWhatsapp, note } — ₹0, no OTP/SMS).
+  getSupportContact: () => fetchApi("/v1/auth/support-contact", { cache: "no-store" }),
 };
 
 // messages: [{role: "user"|"assistant", content: string}]
@@ -164,10 +185,20 @@ export const ChatService = {
 export const UserService = {
   getUsers: (role) => fetchApi(`/v1/users${role ? "?role=" + role : ""}`),
   getUser: (id) => fetchApi(`/v1/users/${id}`),
+  getMe: () => fetchApi("/v1/users/me"),
+  // Admin-only account provisioning (zero public sign-up).
   createUser: (data) => fetchApi("/v1/users", { method: "POST", body: JSON.stringify(data) }),
+  createUsersBulk: (users) => fetchApi("/v1/users/bulk", { method: "POST", body: JSON.stringify(users) }),
   updateUser: (id, data) =>
     fetchApi(`/v1/users/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  // Admin activate/suspend toggle (suspending also kills live sessions).
+  setUserStatus: (id, active) =>
+    fetchApi(`/v1/users/${id}/status`, { method: "PATCH", body: JSON.stringify({ active }) }),
   deleteUser: (id) => fetchApi(`/v1/users/${id}`, { method: "DELETE" }),
+  // Admin-only: audit trail of password resets + support-contact settings.
+  getResetAudit: () => fetchApi("/v1/admin/password-resets"),
+  updateSupportSettings: (data) =>
+    fetchApi("/v1/support-settings", { method: "PUT", body: JSON.stringify(data) }),
 };
 
 export const NotificationService = {

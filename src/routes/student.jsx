@@ -18,9 +18,17 @@ function StudentLayout() {
 
   useEffect(() => {
     if (!mounted) return;
-    if (currentUser?.mustChangePassword) {
+    // Forced first-login password change (admin-created accounts + admin
+    // resets): redirect to the change-password screen until it's completed.
+    if (
+      typeof window !== "undefined" &&
+      localStorage.getItem("lms_mcp") === "1" &&
+      localStorage.getItem("lms_token")
+    ) {
       navigate({ to: "/change-password", replace: true });
-    } else if (
+      return;
+    }
+    if (
       !currentUser ||
       currentUser.role !== "student" ||
       !localStorage.getItem("lms_token")
@@ -33,7 +41,6 @@ function StudentLayout() {
     !mounted ||
     !currentUser ||
     currentUser.role !== "student" ||
-    currentUser.mustChangePassword ||
     (typeof window !== "undefined" && !window.localStorage.getItem("lms_token"))
   ) {
     return null; // Don't render layout while mounting or redirecting

@@ -36,6 +36,11 @@ export const LMSProvider = ({ children }) => {
     }
   };
 
+  // Auth-gated data loading: workspace data is fetched ONLY after a session
+  // exists, and re-fetched whenever the signed-in user changes (login).
+  // Bumping dataVersion after login triggers the effect below.
+  const [dataVersion, setDataVersion] = React.useState(0);
+
   // Hydrate from localStorage after mount to avoid SSR hydration mismatch
   useEffect(() => {
     const load = (key) => {
@@ -55,6 +60,16 @@ export const LMSProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
+    // NO pre-login fetching: without a session token the workspace endpoints
+    // would 401 at the gateway and leak nothing — but also load nothing.
+    // The login page uses the public demo-accounts endpoint instead.
+    const token = typeof window !== "undefined" ? localStorage.getItem("lms_token") : null;
+    if (!token) return;
+    // Forced first-login password change pending: the backend only serves
+    // change-password/logout/state until it is done — fetching portal data
+    // now would just produce 403 noise.
+    if (localStorage.getItem("lms_mcp") === "1") return;
+
     const fetchBackendData = async () => {
       try {
         let users = await UserService.getUsers();
@@ -130,7 +145,7 @@ export const LMSProvider = ({ children }) => {
       }
     };
     fetchBackendData();
-  }, []);
+  }, [dataVersion]);
 
   const [currentUser, setCurrentUser] = useState(() => {
     const data = typeof window !== "undefined" ? localStorage.getItem("session") : null;
@@ -261,6 +276,9 @@ export const LMSProvider = ({ children }) => {
       notificationsSyncedOnce.current = true;
       return;
     }
+    // Auth-gated: never call the backend notifications endpoint pre-login.
+    const token = typeof window !== "undefined" ? localStorage.getItem("lms_token") : null;
+    if (!token) return;
     NotificationService.sync(notifications).catch((e) =>
       console.error("Failed to sync notifications to backend:", e),
     );
@@ -299,21 +317,34 @@ export const LMSProvider = ({ children }) => {
     setNotifications((prev) => [newNotif, ...prev]);
   };
 
-  const login = async (email, password) => {
-    const result = await AuthService.login(email, password);
-    const { token, ...user } = result;
+  const login = async (email, password, portalRole) => {
+    // portalRole = the selected login tab; the backend validates the account
+    // against it (a Student cannot sign in through the Admin portal).
+    const result = await AuthService.login(email, password, portalRole);
+    const { token, mustChangePassword, ...user } = result;
     if (!token || !user.id || !user.role) {
       throw new Error("The authentication service returned an invalid response");
     }
     localStorage.setItem("lms_token", token);
-    localStorage.setItem("session", JSON.stringify(user));
+    localStorage.setItem("session", JSON.stringify({ ...user, mustChangePassword: !!mustChangePassword }));
+    // Forced first-login change (admin-created Student/Trainer accounts and
+    // admin password resets): the Login page redirects to /change-password
+    // and portal data fetching stays gated until the password is changed.
+    if (mustChangePassword) {
+      localStorage.setItem("lms_mcp", "1");
+    } else {
+      localStorage.removeItem("lms_mcp");
+    }
     setCurrentUser(user);
-    return user;
+    // Workspace data loads only now — authenticated for the first time.
+    setDataVersion((v) => v + 1);
+    return { ...user, mustChangePassword: !!mustChangePassword };
   };
 
   const logout = () => {
     localStorage.removeItem("lms_token");
     localStorage.removeItem("session");
+    localStorage.removeItem("lms_mcp");
     setCurrentUser(null);
   };
 

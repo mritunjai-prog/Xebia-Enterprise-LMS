@@ -41,6 +41,7 @@ import { Route as TrainerNotificationsIndexRouteImport } from './routes/trainer/
 import { Route as TrainerBatchesIndexRouteImport } from './routes/trainer/batches/index'
 import { Route as StudentResultsIndexRouteImport } from './routes/student/results/index'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
+import { Route as AdminSupportIndexRouteImport } from './routes/admin/support/index'
 import { Route as AdminEventsIndexRouteImport } from './routes/admin/events/index'
 import { Route as AdminCurriculumIndexRouteImport } from './routes/admin/curriculum/index'
 import { Route as AdminCoursesIndexRouteImport } from './routes/admin/courses/index'
@@ -244,6 +245,11 @@ const StudentResultsIndexRoute = StudentResultsIndexRouteImport.update({
 const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSupportIndexRoute = AdminSupportIndexRouteImport.update({
+  id: '/support/',
+  path: '/support/',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminEventsIndexRoute = AdminEventsIndexRouteImport.update({
@@ -538,6 +544,7 @@ export interface FileRoutesByFullPath {
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/curriculum/': typeof AdminCurriculumIndexRoute
   '/admin/events/': typeof AdminEventsIndexRoute
+  '/admin/support/': typeof AdminSupportIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/student/results/': typeof StudentResultsIndexRoute
   '/trainer/batches/': typeof TrainerBatchesIndexRoute
@@ -608,6 +615,7 @@ export interface FileRoutesByTo {
   '/admin/courses': typeof AdminCoursesIndexRoute
   '/admin/curriculum': typeof AdminCurriculumIndexRoute
   '/admin/events': typeof AdminEventsIndexRoute
+  '/admin/support': typeof AdminSupportIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
   '/student/results': typeof StudentResultsIndexRoute
   '/trainer/batches': typeof TrainerBatchesIndexRoute
@@ -685,6 +693,7 @@ export interface FileRoutesById {
   '/admin/courses/': typeof AdminCoursesIndexRoute
   '/admin/curriculum/': typeof AdminCurriculumIndexRoute
   '/admin/events/': typeof AdminEventsIndexRoute
+  '/admin/support/': typeof AdminSupportIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/student/results/': typeof StudentResultsIndexRoute
   '/trainer/batches/': typeof TrainerBatchesIndexRoute
@@ -763,6 +772,7 @@ export interface FileRouteTypes {
     | '/admin/courses/'
     | '/admin/curriculum/'
     | '/admin/events/'
+    | '/admin/support/'
     | '/admin/users/'
     | '/student/results/'
     | '/trainer/batches/'
@@ -833,6 +843,7 @@ export interface FileRouteTypes {
     | '/admin/courses'
     | '/admin/curriculum'
     | '/admin/events'
+    | '/admin/support'
     | '/admin/users'
     | '/student/results'
     | '/trainer/batches'
@@ -909,6 +920,7 @@ export interface FileRouteTypes {
     | '/admin/courses/'
     | '/admin/curriculum/'
     | '/admin/events/'
+    | '/admin/support/'
     | '/admin/users/'
     | '/student/results/'
     | '/trainer/batches/'
@@ -1151,6 +1163,13 @@ declare module '@tanstack/react-router' {
       path: '/users'
       fullPath: '/admin/users/'
       preLoaderRoute: typeof AdminUsersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/support/': {
+      id: '/admin/support/'
+      path: '/support'
+      fullPath: '/admin/support/'
+      preLoaderRoute: typeof AdminSupportIndexRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/events/': {
@@ -1531,6 +1550,7 @@ interface AdminRouteChildren {
   AdminCategoriesIndexRoute: typeof AdminCategoriesIndexRoute
   AdminCoursesIndexRoute: typeof AdminCoursesIndexRoute
   AdminEventsIndexRoute: typeof AdminEventsIndexRoute
+  AdminSupportIndexRoute: typeof AdminSupportIndexRoute
   AdminUsersIndexRoute: typeof AdminUsersIndexRoute
   AdminSubmodulesSubmoduleIdContentRoute: typeof AdminSubmodulesSubmoduleIdContentRoute
   AdminAnalyticsAnalyticsIndexRoute: typeof AdminAnalyticsAnalyticsIndexRoute
@@ -1566,6 +1586,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminCategoriesIndexRoute: AdminCategoriesIndexRoute,
   AdminCoursesIndexRoute: AdminCoursesIndexRoute,
   AdminEventsIndexRoute: AdminEventsIndexRoute,
+  AdminSupportIndexRoute: AdminSupportIndexRoute,
   AdminUsersIndexRoute: AdminUsersIndexRoute,
   AdminSubmodulesSubmoduleIdContentRoute:
     AdminSubmodulesSubmoduleIdContentRoute,
