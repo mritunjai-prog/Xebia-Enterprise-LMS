@@ -113,8 +113,12 @@ export const LMSProvider = ({ children }) => {
         setCurrentUser((prev) => {
           if (!prev) return prev;
           const updated = enrichedUsers.find((u) => u.id === prev.id);
-          // If the cached user is not in the DB (e.g., after a DB wipe), clear the session
-          return updated || null;
+          if (updated) return updated;
+          // Only clear the session when the directory is authoritative
+          // (non-empty) and the user is truly gone (e.g. after a DB wipe).
+          // An empty or partial list (fetch race / backend hiccup) must NOT
+          // log out a live user — that caused post-login flash-outs.
+          return enrichedUsers.length === 0 ? prev : null;
         });
 
         // Students load the answer-key-stripped view; trainers/admins keep the

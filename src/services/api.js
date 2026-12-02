@@ -21,19 +21,34 @@ async function fetchApi(endpoint, options = {}) {
     headers,
   });
 
-  // Global 401 interceptor: an expired/invalid session clears the stored
-  // token + session mirror and returns the user to the login page.
-  // Auth endpoints are excluded — a 401 there means wrong credentials
-  // (login) or wrong current password (change-password), not expiry.
+  // Global 401 interceptor: an expired/invalid session returns the user to
+  // the login page. Auth endpoints are excluded — a 401 there means wrong
+  // credentials (login) or wrong current password (change-password), not expiry.
   if (response.status === 401 && !endpoint.includes("/auth/")) {
+    // NEVER let a stale 401 kill a live session: if storage now holds a
+    // different token than the one this request used, a fresh login happened
+    // in the meantime (or another tab/panel re-authenticated). That failure
+    // belongs to the OLD token — ignore it instead of logging the user out.
+    let currentToken = null;
     try {
-      localStorage.removeItem("lms_token");
-      localStorage.removeItem("session");
+      currentToken = localStorage.getItem("lms_token");
     } catch {
       /* storage unavailable */
     }
-    if (typeof window !== "undefined" && window.location.pathname !== "/") {
-      window.location.assign("/");
+    if (currentToken === token) {
+      // This context's own session died (password changed / reset by Admin /
+      // server restarted). SOFT-navigate to the login page via the app router
+      // (the root listens for this event) — a full `location.assign("/")`
+      // reload caused a white flash and wiped the in-memory storage shim of
+      // sandboxed previews.
+      //
+      // Storage is deliberately LEFT INTACT: in real browsers localStorage is
+      // shared across tabs, and wiping it here would also destroy a fresh
+      // login made in another tab. The next successful login overwrites it;
+      // any portal reached with the dead token 401s and soft-redirects again.
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("lms:session-expired"));
+      }
     }
     throw new Error("Your session has expired. Please sign in again.");
   }
