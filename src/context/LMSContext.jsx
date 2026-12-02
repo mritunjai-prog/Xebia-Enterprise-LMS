@@ -8,6 +8,8 @@ import {
   SubmissionService,
   AllocationService,
   NotificationService,
+  getActiveToken,
+  setActiveToken,
 } from "../services/api";
 
 const LMSContext = createContext(undefined);
@@ -63,7 +65,7 @@ export const LMSProvider = ({ children }) => {
     // NO pre-login fetching: without a session token the workspace endpoints
     // would 401 at the gateway and leak nothing — but also load nothing.
     // The login page uses the public demo-accounts endpoint instead.
-    const token = typeof window !== "undefined" ? localStorage.getItem("lms_token") : null;
+    const token = typeof window !== "undefined" ? getActiveToken() : null;
     if (!token) return;
     // Forced first-login password change pending: the backend only serves
     // change-password/logout/state until it is done — fetching portal data
@@ -281,7 +283,7 @@ export const LMSProvider = ({ children }) => {
       return;
     }
     // Auth-gated: never call the backend notifications endpoint pre-login.
-    const token = typeof window !== "undefined" ? localStorage.getItem("lms_token") : null;
+    const token = typeof window !== "undefined" ? getActiveToken() : null;
     if (!token) return;
     NotificationService.sync(notifications).catch((e) =>
       console.error("Failed to sync notifications to backend:", e),
@@ -329,7 +331,7 @@ export const LMSProvider = ({ children }) => {
     if (!token || !user.id || !user.role) {
       throw new Error("The authentication service returned an invalid response");
     }
-    localStorage.setItem("lms_token", token);
+    setActiveToken(token);
     localStorage.setItem("session", JSON.stringify({ ...user, mustChangePassword: !!mustChangePassword }));
     // Forced first-login change (admin-created Student/Trainer accounts and
     // admin password resets): the Login page redirects to /change-password
@@ -346,7 +348,7 @@ export const LMSProvider = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem("lms_token");
+    setActiveToken(null);
     localStorage.removeItem("session");
     localStorage.removeItem("lms_mcp");
     setCurrentUser(null);

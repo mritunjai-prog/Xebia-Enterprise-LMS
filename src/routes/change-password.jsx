@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { AuthService } from "@/services/api";
+import { AuthService, getActiveToken } from "@/services/api";
 import { useLMS } from "@/context/LMSContext";
 import { toast } from "@/components/Toast";
 import { ShieldAlert, LogOut } from "lucide-react";
@@ -22,7 +22,7 @@ function ChangePasswordPage() {
     typeof window !== "undefined" && localStorage.getItem("lms_mcp") === "1";
 
   useEffect(() => {
-    if (!localStorage.getItem("lms_token") || !currentUser) navigate({ to: "/" });
+    if (!getActiveToken() || !currentUser) navigate({ to: "/" });
   }, [currentUser, navigate]);
 
   const handleSubmit = async (event) => {
@@ -60,7 +60,7 @@ function ChangePasswordPage() {
     }
   };
 
-  if (typeof window === "undefined" || !currentUser || !window.localStorage.getItem("lms_token"))
+  if (typeof window === "undefined" || !currentUser || !getActiveToken())
     return null;
 
   return (

@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useLayoutEffect } from "react";
 import { UnifiedLayout } from "@/components/layout/unified-layout";
+import { getActiveToken } from "../services/api";
 
 export const Route = createFileRoute("/admin")({
   component: AdminLayout,
@@ -15,7 +16,7 @@ function AdminLayout() {
   // white flash after login.
   useLayoutEffect(() => {
     try {
-      const token = localStorage.getItem("lms_token");
+      const token = getActiveToken();
       const user = JSON.parse(localStorage.getItem("session") || "null");
       if (!token || String(user?.role || "").toLowerCase() !== "admin") {
         navigate({ to: "/" });

@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { UnifiedLayout } from "@/components/layout/unified-layout";
 import { useLMS } from "@/context/LMSContext";
+import { getActiveToken } from "../services/api";
 import { useLayoutEffect, useState } from "react";
 
 export const Route = createFileRoute("/trainer")({
@@ -25,7 +26,7 @@ function TrainerLayout() {
     if (
       typeof window !== "undefined" &&
       localStorage.getItem("lms_mcp") === "1" &&
-      localStorage.getItem("lms_token")
+      getActiveToken()
     ) {
       navigate({ to: "/change-password", replace: true });
       return;
@@ -33,7 +34,7 @@ function TrainerLayout() {
     if (
       !currentUser ||
       currentUser.role !== "teacher" ||
-      !localStorage.getItem("lms_token")
+      !getActiveToken()
     ) {
       navigate({ to: "/", replace: true });
     }
@@ -43,7 +44,7 @@ function TrainerLayout() {
     !mounted ||
     !currentUser ||
     currentUser.role !== "teacher" ||
-    (typeof window !== "undefined" && !window.localStorage.getItem("lms_token"))
+    (typeof window !== "undefined" && !getActiveToken())
   ) {
     return null; // Don't render layout while mounting or redirecting
   }

@@ -1,6 +1,49 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080/api";
 
 /**
+ * In-session token mirror.
+ *
+ * The preview path (platform edge proxy -> sandboxed opaque-origin iframe ->
+ * in-memory storage shim) has repeatedly delivered a NULL token read right
+ * after a successful login — the request then arrives at the API without an
+ * Authorization header, gets a 401, and the user is bounced back to the
+ * login page seconds after logging in. To make the app immune to that whole
+ * class of storage/edge weirdness, every token write also updates this
+ * module-level mirror, and every read falls back to it when storage is
+ * empty/throwing. Storage stays the source of truth across reloads; the
+ * mirror covers the live session.
+ */
+let activeToken = null;
+try {
+  activeToken = typeof window !== "undefined" ? localStorage.getItem("lms_token") : null;
+} catch {
+  /* storage unavailable */
+}
+
+export function setActiveToken(token) {
+  activeToken = token || null;
+  try {
+    if (token) localStorage.setItem("lms_token", token);
+    else localStorage.removeItem("lms_token");
+  } catch {
+    /* storage unavailable — mirror still holds it */
+  }
+}
+
+export function getActiveToken() {
+  try {
+    const stored = localStorage.getItem("lms_token");
+    if (stored) {
+      activeToken = stored;
+      return stored;
+    }
+  } catch {
+    /* storage unavailable */
+  }
+  return activeToken;
+}
+
+/**
  * Standard fetch wrapper that automatically handles JSON and error states.
  *
  * Identity is NEVER sent by the client: the API Gateway validates the JWT
@@ -9,33 +52,62 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080
  * TEMPORARY_STUDENT_ID fallback is gone with the old pre-auth design.
  */
 async function fetchApi(endpoint, options = {}) {
-  const token = typeof window !== "undefined" ? localStorage.getItem("lms_token") : null;
+  const token = getActiveToken();
   const headers = {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(token ? { Authorization: `Bearer ${token}`, "X-Lms-Token": token } : {}),
     ...options.headers,
   };
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  const url = `${API_BASE_URL}${endpoint}`;
+  const method = (options.method || "GET").toUpperCase();
+  // Transient-failure retries: the preview path (platform edge proxy ->
+  // sandbox -> mock API) can flap while the sandbox wakes up or restarts.
+  // Real API answers are ALWAYS JSON, so 5xx / non-JSON error pages /
+  // network-level failures are infrastructure noise — retry a couple of
+  // times before giving up. 4xx are real answers and are never retried.
+  const maxAttempts = method === "GET" ? 3 : 2;
+  let response = null;
+  let lastErr = null;
 
-  // Global 401 interceptor: an expired/invalid session returns the user to
-  // the login page. Auth endpoints are excluded — a 401 there means wrong
-  // credentials (login) or wrong current password (change-password), not expiry.
-  if (response.status === 401 && !endpoint.includes("/auth/")) {
-    // NEVER let a stale 401 kill a live session: if storage now holds a
-    // different token than the one this request used, a fresh login happened
-    // in the meantime (or another tab/panel re-authenticated). That failure
-    // belongs to the OLD token — ignore it instead of logging the user out.
-    let currentToken = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (attempt > 1) await new Promise((r) => setTimeout(r, 350 * (attempt - 1)));
     try {
-      currentToken = localStorage.getItem("lms_token");
-    } catch {
-      /* storage unavailable */
+      const res = await fetch(url, { ...options, headers });
+      const ctype = res.headers.get("content-type") || "";
+      const isJson = ctype.includes("application/json");
+      const transient =
+        (res.status >= 500 || (!isJson && !res.ok && res.status !== 401)) &&
+        attempt < maxAttempts;
+      if (transient) {
+        lastErr = new Error(`Temporary server issue (${res.status}) — please try again.`);
+        continue;
+      }
+      response = res;
+      break;
+    } catch (networkErr) {
+      // fetch() itself threw: edge flap / sandbox asleep / connection reset.
+      lastErr = networkErr;
     }
-    if (currentToken === token) {
+  }
+  if (!response) {
+    throw lastErr instanceof TypeError
+      ? new Error("Cannot reach the server — please try again in a moment.")
+      : lastErr || new Error("An error occurred while fetching data");
+  }
+
+  // Global 401 interceptor: only OUR API's JSON 401 means the session truly
+  // died. An HTML/edge 401 (proxy noise) must NEVER log the user out.
+  // Auth endpoints are excluded — a 401 there means wrong credentials
+  // (login) or wrong current password (change-password), not expiry.
+  if (response.status === 401 && !endpoint.includes("/auth/")) {
+    const isApiJson = (response.headers.get("content-type") || "").includes("application/json");
+    // NEVER let a stale 401 kill a live session: if the active token now
+    // differs from the one this request used, a fresh login happened in the
+    // meantime (or another tab/panel re-authenticated). That failure belongs
+    // to the OLD token — ignore it instead of logging the user out.
+    const currentToken = getActiveToken();
+    if (isApiJson && currentToken === token) {
       // This context's own session died (password changed / reset by Admin /
       // server restarted). SOFT-navigate to the login page via the app router
       // (the root listens for this event) — a full `location.assign("/")`
@@ -49,8 +121,13 @@ async function fetchApi(endpoint, options = {}) {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("lms:session-expired"));
       }
+      throw new Error("Your session has expired. Please sign in again.");
     }
-    throw new Error("Your session has expired. Please sign in again.");
+    throw new Error(
+      isApiJson
+        ? "Your session has expired. Please sign in again."
+        : "The server rejected the request. Please try again.",
+    );
   }
 
   if (!response.ok) {
@@ -59,7 +136,7 @@ async function fetchApi(endpoint, options = {}) {
       const errorData = await response.json();
       errorMsg = errorData.message || errorMsg;
     } catch (e) {
-      // Not JSON
+      // Not JSON — proxy/edge error page
     }
     throw new Error(errorMsg);
   }
