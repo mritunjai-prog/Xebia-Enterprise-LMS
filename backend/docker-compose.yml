@@ -32,6 +32,9 @@ services:
     environment:
       SERVER_PORT: 8080
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
+      LMS_AUTH_STATE_CACHE_SECONDS: ${LMS_AUTH_STATE_CACHE_SECONDS:-15}
+      LMS_AUTH_STATE_FAIL_OPEN: ${LMS_AUTH_STATE_FAIL_OPEN:-false}
       REDIS_HOST: redis
       SERVICES_COURSE: http://course-service:8084
       SERVICES_USER: http://user-service:8081
@@ -55,6 +58,7 @@ services:
       DB_PASSWORD: lms
       REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
     ports:
       - "8084:8084"
     depends_on:
@@ -72,10 +76,13 @@ services:
       DB_USERNAME: lms
       DB_PASSWORD: lms
       JWT_SECRET: ${JWT_SECRET:-}
-      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-30}
-      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
-      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Admin User}
-      BOOTSTRAP_ADMIN_INITIAL_PASSWORD: ${BOOTSTRAP_ADMIN_INITIAL_PASSWORD:-}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin@123456}
+      SEED_TRAINER_PASSWORD: ${SEED_TRAINER_PASSWORD:-Trainer@123456}
+      SEED_STUDENT_PASSWORD: ${SEED_STUDENT_PASSWORD:-Student@123456}
+      LMS_QUICK_ACCESS_ENABLED: ${LMS_QUICK_ACCESS_ENABLED:-true}
+      LMS_SUPPORT_EMAIL: ${LMS_SUPPORT_EMAIL:-admin@xebia.com}
+      SERVICES_BATCH: http://batch-service:8085
       GROQ_API_KEY: ${GROQ_API_KEY:-}
     ports:
       - "8081:8081"
@@ -94,6 +101,7 @@ services:
       DB_USERNAME: lms
       DB_PASSWORD: lms
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
     ports:
       - "8085:8085"
     depends_on:
@@ -111,7 +119,9 @@ services:
       DB_USERNAME: lms
       DB_PASSWORD: lms
       REDIS_HOST: redis
+      SERVICES_BATCH: http://batch-service:8085
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
     ports:
       - "8086:8086"
     depends_on:
@@ -131,6 +141,7 @@ services:
       DB_USERNAME: lms
       DB_PASSWORD: lms
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
     ports:
       - "8087:8087"
     depends_on:
