@@ -27,4 +27,9 @@ public class FeedbackService {
         }
         return feedbackRepository.findAll();
     }
+
+    /** Strictly-one-student read used by the ownership-scoped controller. */
+    public List<Feedback> getByStudentId(String studentId) {
+        return feedbackRepository.findByStudentId(studentId);
+    }
 }

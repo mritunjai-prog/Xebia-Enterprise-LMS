@@ -46,6 +46,20 @@
 			<groupId>org.springframework.security</groupId>
 			<artifactId>spring-security-crypto</artifactId>
 		</dependency>
+		<!-- Shared security plumbing: SecurityIdentityFilter, PermissionGuard, TeamClient.
+		     starter-web excluded: this service is on the Boot 4 webmvc starter lineage;
+		     this follows the existing event-service -> common-lib wiring pattern. -->
+		<dependency>
+			<groupId>com.xebia.lms</groupId>
+			<artifactId>common-lib</artifactId>
+			<version>0.1.0-SNAPSHOT</version>
+			<exclusions>
+				<exclusion>
+					<groupId>org.springframework.boot</groupId>
+					<artifactId>spring-boot-starter-web</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
 			<artifactId>jjwt-api</artifactId>

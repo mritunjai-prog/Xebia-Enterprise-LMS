@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:8083}
+  port: ${SERVER_PORT:8081}
 
 spring:
   application:
@@ -22,13 +22,25 @@ spring:
 
 lms:
   jwt:
+    # Secret strictly from the environment (JWT_SECRET, >= 32 bytes)
     secret: ${JWT_SECRET:}
     issuer: ${JWT_ISSUER:enterprise-lms}
-    access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:30}
-  bootstrap-admin:
-    email: ${BOOTSTRAP_ADMIN_EMAIL:}
-    name: ${BOOTSTRAP_ADMIN_NAME:Admin User}
-    initial-password: ${BOOTSTRAP_ADMIN_INITIAL_PASSWORD:}
+    access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:60}
+  auth:
+    # Public demo-accounts endpoint for Login-page Quick Access (dev default;
+    # set LMS_QUICK_ACCESS_ENABLED=false in production)
+    quick-access-enabled: ${LMS_QUICK_ACCESS_ENABLED:true}
+  seed:
+    admin-password: ${SEED_ADMIN_PASSWORD:Admin@123456}
+    trainer-password: ${SEED_TRAINER_PASSWORD:Trainer@123456}
+    student-password: ${SEED_STUDENT_PASSWORD:Student@123456}
+  support:
+    # Default admin support contact shown on the Login page "Forgot Password"
+    # screen (admin-assisted reset — no OTP/SMS/email service, ₹0). Admins can
+    # override everything at runtime via Admin -> Support Contact settings.
+    email: ${LMS_SUPPORT_EMAIL:admin@xebia.com}
+  services:
+    batch-service-url: ${SERVICES_BATCH:http://batch-service:8085}
 
 groq:
   api:

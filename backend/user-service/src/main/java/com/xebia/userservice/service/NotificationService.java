@@ -21,27 +21,48 @@ public class NotificationService {
         return notificationRepository.findAll();
     }
 
+    /** Recipient-scoped read: only notifications visible to the caller. */
+    public List<Notification> getScoped(Set<String> visibleRecipientIds, boolean seeEverything) {
+        return notificationRepository.findAll().stream()
+                .filter(n -> seeEverything || isVisible(n, visibleRecipientIds))
+                .collect(Collectors.toList());
+    }
+
     /**
-     * Full-list upsert: rows with a known id are updated, new ids inserted,
-     * and rows missing from the payload deleted. The frontend owns visibility
-     * filtering (per recipientId), so it syncs its whole list here.
+     * Full-list sync, ownership-safe: only rows whose recipientId is visible
+     * to the caller are upserted/deleted. A student can never overwrite
+     * another user's (or a broadcast the caller cannot see) notifications.
      */
     @Transactional
-    public List<Notification> saveAll(List<Notification> incoming) {
+    public List<Notification> syncScoped(List<Notification> incoming, Set<String> visibleRecipientIds, boolean seeEverything) {
         if (incoming == null) {
             incoming = List.of();
         }
-        Set<String> incomingIds = incoming.stream()
+        List<Notification> allowed = incoming.stream()
+                .filter(n -> seeEverything
+                        || (n.getRecipientId() != null && visibleRecipientIds.contains(n.getRecipientId())))
+                .collect(Collectors.toList());
+
+        Set<String> incomingIds = allowed.stream()
                 .map(Notification::getId)
                 .collect(Collectors.toCollection(HashSet::new));
 
         List<Notification> toDelete = notificationRepository.findAll().stream()
+                .filter(existing -> seeEverything || isVisible(existing, visibleRecipientIds))
                 .filter(existing -> !incomingIds.contains(existing.getId()))
                 .collect(Collectors.toList());
         if (!toDelete.isEmpty()) {
             notificationRepository.deleteAll(toDelete);
         }
 
-        return notificationRepository.saveAll(incoming);
+        return notificationRepository.saveAll(allowed);
+    }
+
+    private boolean isVisible(Notification n, Set<String> visibleRecipientIds) {
+        String recipient = n.getRecipientId();
+        if (recipient == null || "all".equalsIgnoreCase(recipient)) {
+            return true; // platform-wide broadcast
+        }
+        return visibleRecipientIds.contains(recipient);
     }
 }
