@@ -1,7 +1,8 @@
 import React, { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useLMS } from "../context/LMSContext";
 import { toast } from "../components/Toast";
-import { AuthService } from "../services/api";
+import { executePasswordChange } from "../utils/passwordChange";
 import {
   User,
   Lock,
@@ -17,7 +18,8 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 
 export const Settings = () => {
-  const { currentUser, updateProfile, theme, toggleTheme } = useLMS();
+  const { currentUser, updateProfile, logout, theme, toggleTheme } = useLMS();
+  const navigate = useNavigate();
 
   if (!currentUser) return null;
 
@@ -127,33 +129,24 @@ export const Settings = () => {
   };
 
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      toast.add("Please fill in all password fields", "warning");
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast.add("New passwords do not match!", "warning");
-      return;
-    }
-    if (newPassword.length < 12 || newPassword.length > 72) {
-      toast.add("New password must be 12–72 characters", "warning");
-      return;
-    }
-    setIsChangingPassword(true);
-    try {
-      await AuthService.changePassword(currentPassword, newPassword);
-      toast.add("Password updated successfully!", "success");
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-    } catch (err) {
-      toast.add(err.message || "Failed to update password. Check your current password.", "error");
-    } finally {
-      setIsChangingPassword(false);
-    }
+    await executePasswordChange({
+      currentPassword,
+      newPassword,
+      confirmPassword,
+      setError: setPasswordError,
+      setLoading: setIsChangingPassword,
+      onSuccessCleanup: () => {
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      },
+      logout,
+      navigateToLogin: () => navigate({ to: "/", replace: true }),
+    });
   };
 
   const handleSaveNotifications = (e) => {
@@ -370,6 +363,11 @@ export const Settings = () => {
               </div>
 
               <div className="space-y-4 max-w-md">
+                {passwordError && (
+                  <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                    {passwordError}
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <label className="block font-bold text-neutral-500">
                     Current Security Password
@@ -377,17 +375,17 @@ export const Settings = () => {
                   <input
                     type="password"
                     value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    onChange={(e) => { setCurrentPassword(e.target.value); setPasswordError(""); }}
                     placeholder="Enter current password..."
                     className="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-950 border border-brand-border dark:border-neutral-800 rounded-2xl dark:text-white"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block font-bold text-neutral-500">New Password</label>
+                  <label className="block font-bold text-neutral-500">New Password (12–72 characters)</label>
                   <input
                     type="password"
                     value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
+                    onChange={(e) => { setNewPassword(e.target.value); setPasswordError(""); }}
                     placeholder="Enter new strong password..."
                     className="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-950 border border-brand-border dark:border-neutral-800 rounded-2xl dark:text-white"
                   />
@@ -397,7 +395,7 @@ export const Settings = () => {
                   <input
                     type="password"
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onChange={(e) => { setConfirmPassword(e.target.value); setPasswordError(""); }}
                     placeholder="Verify new strong password..."
                     className="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-950 border border-brand-border dark:border-neutral-800 rounded-2xl dark:text-white"
                   />

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { api } from "../services/api";
+import { toast } from "@/components/Toast";
 
 export const useAppStore = create((set, get) => ({
   isSidebarCollapsed: false,
@@ -56,6 +57,7 @@ export const useAppStore = create((set, get) => ({
   setBreadcrumbs: (crumbs) => set({ breadcrumbs: crumbs }),
 
   addToast: (message, type = "info") => {
+    toast.add(message, type);
     const id = Math.random().toString(36).substring(2, 9);
     set((state) => ({ toasts: [...state.toasts, { id, message, type }] }));
     setTimeout(() => {

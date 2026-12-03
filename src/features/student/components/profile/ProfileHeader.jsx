@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import { useNavigate } from "@tanstack/react-router";
 import { useLMS } from "@/context/LMSContext";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 
@@ -18,6 +19,7 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
  */
 export function ProfileHeader() {
   const { currentUser, batches, updateProfile } = useLMS();
+  const navigate = useNavigate();
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formName, setFormName] = useState("");
@@ -66,10 +68,7 @@ export function ProfileHeader() {
   };
 
   const handleChangePassword = () => {
-    toast.info("Change Password", {
-      description:
-        "Password change will be available after backend integration.",
-    });
+    navigate({ to: "/change-password" });
   };
 
   return (

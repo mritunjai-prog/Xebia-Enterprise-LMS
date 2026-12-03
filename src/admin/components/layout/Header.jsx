@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useAppStore } from "../../store/useAppStore";
-import { AuthService } from "@/services/api";
+import { useLMS } from "@/context/LMSContext";
+import { executePasswordChange } from "@/utils/passwordChange";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { IconSearch, IconProfile } from "../Icons";
 import {
@@ -22,6 +23,7 @@ import { clsx } from "clsx";
 export function Header({ setIsMobileOpen }) {
   const isMobile = useMediaQuery("(max-width: 768px)");
   const { breadcrumbs, addToast, toggleSidebar, isSidebarCollapsed } = useAppStore();
+  const { logout } = useLMS();
   const router = useRouter();
 
   const [isDark, setIsDark] = useState(false);
@@ -154,7 +156,7 @@ export function Header({ setIsMobileOpen }) {
     if (isSettingsOpen) {
       setTempProfile({ ...adminProfile });
       setSettingsTab("profile");
-      setCurrentPw(""); setNewPw(""); setConfirmPw("");
+      setCurrentPw(""); setNewPw(""); setConfirmPw(""); setPwError("");
     }
   }, [isSettingsOpen, adminProfile]);
 
@@ -162,24 +164,26 @@ export function Header({ setIsMobileOpen }) {
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
+  const [pwError, setPwError] = useState("");
   const [isChangingPw, setIsChangingPw] = useState(false);
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
-    if (!currentPw || !newPw || !confirmPw) { addToast("Please fill in all fields", "warning"); return; }
-    if (newPw !== confirmPw) { addToast("New passwords do not match!", "warning"); return; }
-    if (newPw.length < 12 || newPw.length > 72) { addToast("Password must be 12–72 characters", "warning"); return; }
-    setIsChangingPw(true);
-    try {
-      await AuthService.changePassword(currentPw, newPw);
-      addToast("Password updated successfully!", "success");
-      setCurrentPw(""); setNewPw(""); setConfirmPw("");
-      setIsSettingsOpen(false);
-    } catch (err) {
-      addToast(err.message || "Failed to update password. Check your current password.", "error");
-    } finally {
-      setIsChangingPw(false);
-    }
+    await executePasswordChange({
+      currentPassword: currentPw,
+      newPassword: newPw,
+      confirmPassword: confirmPw,
+      setError: setPwError,
+      setLoading: setIsChangingPw,
+      onSuccessCleanup: () => {
+        setCurrentPw("");
+        setNewPw("");
+        setConfirmPw("");
+        setIsSettingsOpen(false);
+      },
+      logout,
+      navigateToLogin: () => router.navigate({ to: "/", replace: true }),
+    });
   };
 
   const handleImageUpload = (e) => {
@@ -467,17 +471,22 @@ export function Header({ setIsMobileOpen }) {
               <form onSubmit={handleChangePassword}>
                 <div className="p-6 space-y-4">
                   <p className="text-xs text-gray-500 dark:text-gray-400">New password must be 12–72 characters.</p>
+                  {pwError && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                      {pwError}
+                    </div>
+                  )}
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Current Password</label>
-                    <input type="password" value={currentPw} onChange={e => setCurrentPw(e.target.value)} placeholder="Enter current password" className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm outline-none focus:border-[#6C1D5F]" />
+                    <input type="password" value={currentPw} onChange={e => { setCurrentPw(e.target.value); setPwError(""); }} placeholder="Enter current password" className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm outline-none focus:border-[#6C1D5F]" />
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">New Password</label>
-                    <input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} placeholder="Enter new password" className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm outline-none focus:border-[#6C1D5F]" />
+                    <input type="password" value={newPw} onChange={e => { setNewPw(e.target.value); setPwError(""); }} placeholder="Enter new password" className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm outline-none focus:border-[#6C1D5F]" />
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Confirm New Password</label>
-                    <input type="password" value={confirmPw} onChange={e => setConfirmPw(e.target.value)} placeholder="Confirm new password" className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm outline-none focus:border-[#6C1D5F]" />
+                    <input type="password" value={confirmPw} onChange={e => { setConfirmPw(e.target.value); setPwError(""); }} placeholder="Confirm new password" className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm outline-none focus:border-[#6C1D5F]" />
                   </div>
                 </div>
                 <div className="px-6 py-4 bg-gray-50 dark:bg-[#1a1a24] border-t border-gray-100 dark:border-[#2e2e3e] flex justify-end gap-3">
