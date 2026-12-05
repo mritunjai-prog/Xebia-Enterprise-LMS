@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useLMS } from "../context/LMSContext";
 import { toast } from "../components/Toast";
-import { CourseService, AllocationService } from "../services/api";
+import { CourseService, AllocationService, UserService } from "../services/api";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
   Plus,
   Edit,
@@ -67,6 +68,8 @@ export const BatchManagement = () => {
 
   // Batches allocated to this trainer
   const [allocatedBatchIds, setAllocatedBatchIds] = useState([]);
+  // Full active student roster for enrollment (GET /api/v1/users is team-scoped for trainers)
+  const [enrollableStudents, setEnrollableStudents] = useState([]);
 
   // Unique courses for filter
   const uniqueCourses = useMemo(() => {
@@ -87,7 +90,7 @@ export const BatchManagement = () => {
     fetchCourses();
   }, []);
 
-  // Fetch trainer allocations on mount
+  // Fetch trainer allocations and enrollable student roster on mount
   useEffect(() => {
     if (currentUser?.id) {
       AllocationService.getTrainerAllocations(currentUser.id)
@@ -97,8 +100,27 @@ export const BatchManagement = () => {
           }
         })
         .catch((err) => console.error("Failed to load trainer allocations:", err));
+
+      UserService.getEnrollableStudents()
+        .then((list) => {
+          if (Array.isArray(list)) {
+            setEnrollableStudents(list);
+          }
+        })
+        .catch((err) => console.error("Failed to load enrollable students:", err));
     }
   }, [currentUser]);
+
+  const availableStudents = useMemo(() => {
+    const byId = new Map();
+    for (const s of enrollableStudents) {
+      if (s?.id) byId.set(s.id, s);
+    }
+    for (const s of students) {
+      if (s?.id && !byId.has(s.id)) byId.set(s.id, s);
+    }
+    return Array.from(byId.values());
+  }, [enrollableStudents, students]);
 
   // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -250,7 +272,7 @@ export const BatchManagement = () => {
     setCourse(batch.course);
     setInitialIconState(batch.icon);
     setBatchStatus(batch.status || "active");
-    setEnrolledStudentIds(batch.students);
+    setEnrolledStudentIds(batch.students || []);
     setIsEditModalOpen(true);
   };
 
@@ -815,7 +837,11 @@ export const BatchManagement = () => {
                     </label>
 
                     <div className="flex-1 overflow-y-auto border border-neutral-200 dark:border-neutral-700 rounded-2xl divide-y divide-neutral-100 dark:divide-neutral-800 bg-neutral-50 dark:bg-neutral-950/50 p-2 space-y-1 custom-scrollbar shadow-inner min-h-[300px]">
-                      {students.map((student) => {
+                      {availableStudents.length === 0 ? (
+                        <div className="h-full min-h-[260px] flex items-center justify-center text-xs font-semibold text-neutral-400">
+                          No active students found
+                        </div>
+                      ) : availableStudents.map((student) => {
                         const isChecked = enrolledStudentIds.includes(student.id);
                         return (
                           <div
@@ -828,10 +854,10 @@ export const BatchManagement = () => {
                             className={`p-2.5 flex items-center justify-between rounded-xl cursor-pointer transition-all ${isChecked ? "bg-white dark:bg-neutral-800 shadow-md border border-neutral-200 dark:border-neutral-700" : "hover:bg-neutral-100 dark:hover:bg-neutral-900 border border-transparent"}`}
                           >
                             <div className="flex items-center gap-3 max-w-[80%]">
-                              <img
+                              <UserAvatar
+                                name={student.name}
                                 src={student.avatar}
-                                alt=""
-                                className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm"
+                                className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm bg-[#01AC9F]/10 text-[#01AC9F] font-bold text-xs shrink-0"
                               />
                               <div className="truncate">
                                 <p className="font-bold text-neutral-800 dark:text-neutral-200 truncate">
@@ -941,7 +967,11 @@ export const BatchManagement = () => {
                     </label>
 
                     <div className="flex-1 overflow-y-auto border border-neutral-200 dark:border-neutral-700 rounded-2xl divide-y divide-neutral-100 dark:divide-neutral-800 bg-neutral-50 dark:bg-neutral-950/50 p-2 space-y-1 custom-scrollbar shadow-inner min-h-[300px]">
-                      {students.map((student) => {
+                      {availableStudents.length === 0 ? (
+                        <div className="h-full min-h-[260px] flex items-center justify-center text-xs font-semibold text-neutral-400">
+                          No active students found
+                        </div>
+                      ) : availableStudents.map((student) => {
                         const isChecked = enrolledStudentIds.includes(student.id);
                         return (
                           <div
@@ -950,10 +980,10 @@ export const BatchManagement = () => {
                             className={`p-2.5 flex items-center justify-between rounded-xl cursor-pointer transition-all ${isChecked ? "bg-white dark:bg-neutral-800 shadow-md border border-neutral-200 dark:border-neutral-700" : "hover:bg-neutral-100 dark:hover:bg-neutral-900 border border-transparent"}`}
                           >
                             <div className="flex items-center gap-3 max-w-[80%]">
-                              <img
+                              <UserAvatar
+                                name={student.name}
                                 src={student.avatar}
-                                alt=""
-                                className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm"
+                                className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm bg-[#01AC9F]/10 text-[#01AC9F] font-bold text-xs shrink-0"
                               />
                               <div className="truncate">
                                 <p className="font-bold text-neutral-800 dark:text-neutral-200 truncate">

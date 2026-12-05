@@ -44,6 +44,7 @@ export const Evaluation = () => {
   const filteredSubs = activeSubmissions.filter((s) => {
     const student = students.find((stud) => stud.id === s.studentId);
     const assessment = assessments.find((a) => a.id === s.assessmentId);
+    if (!assessment) return false;
 
     const matchesSearch =
       (student?.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -66,19 +67,27 @@ export const Evaluation = () => {
     setSelectedSubId(sub.id);
     setOverallRemarks(sub.remarks || "");
 
-    // Prep state
+    const subAssessment = assessments.find((a) => a.id === sub.assessmentId);
     const marks = {};
     const remarks = {};
-    sub.answers.forEach((ans) => {
-      marks[ans.questionId] = ans.marksAwarded || 0;
-      remarks[ans.questionId] = ans.remarks || "";
+    (subAssessment?.questions || []).forEach((q) => {
+      const existing = sub.answers?.find((a) => a.questionId === q.id);
+      marks[q.id] = existing?.marksAwarded ?? 0;
+      remarks[q.id] = existing?.remarks || "";
+    });
+    (sub.answers || []).forEach((ans) => {
+      if (marks[ans.questionId] === undefined) {
+        marks[ans.questionId] = ans.marksAwarded ?? 0;
+        remarks[ans.questionId] = ans.remarks || "";
+      }
     });
     setQuestionMarks(marks);
     setQuestionRemarks(remarks);
   };
 
   const handleMarkChange = (qId, value, maxMarks) => {
-    const val = Math.max(0, Math.min(maxMarks, value));
+    const num = Number.isFinite(value) ? value : 0;
+    const val = Math.max(0, Math.min(maxMarks || 0, num));
     setQuestionMarks((prev) => ({ ...prev, [qId]: val }));
   };
 
@@ -117,20 +126,26 @@ export const Evaluation = () => {
         const answerText = answerObj ? answerObj.answer : "";
         const formattedAnswerText = getAnswerString(q, answerText);
 
-        let formattedCorrectAnswer = q.correctAnswer;
-        if (Array.isArray(q.correctAnswer)) {
-          formattedCorrectAnswer = q.correctAnswer.join(", ");
+        let formattedCorrectAnswer =
+          q.correctAnswer !== undefined && q.correctAnswer !== null && q.correctAnswer !== ""
+            ? q.correctAnswer
+            : q.correctAnswers;
+        if (Array.isArray(formattedCorrectAnswer)) {
+          formattedCorrectAnswer = formattedCorrectAnswer.join(", ");
+        } else if (q.type === "coding" && (q.codingTestCases || q.testCases)) {
+          formattedCorrectAnswer = JSON.stringify(q.codingTestCases || q.testCases);
         }
 
         const aiResult = await evaluateSubmissionAI(
-          q.text,
+          q.question || q.text || "Question",
           formattedAnswerText,
           q.marks,
-          currentAssessment.type,
+          q.type || currentAssessment.type,
           formattedCorrectAnswer,
         );
 
-        newMarks[q.id] = aiResult.suggestedMarks;
+        const clamped = Math.max(0, Math.min(q.marks || 0, Number(aiResult.suggestedMarks) || 0));
+        newMarks[q.id] = clamped;
         newRemarks[q.id] = `[AI Auto-Scored]: ${aiResult.remarks}`;
       }
       setQuestionMarks(newMarks);
@@ -153,8 +168,12 @@ export const Evaluation = () => {
     if (answerVal === undefined || answerVal === null || answerVal === "")
       return <span className="italic text-neutral-400">No answer provided</span>;
     if (typeof answerVal === "boolean") return answerVal ? "True" : "False";
-    if (typeof answerVal === "object" && !Array.isArray(answerVal))
+    if (typeof answerVal === "object" && !Array.isArray(answerVal)) {
+      if ("code" in answerVal) {
+        return `[Language: ${answerVal.language || "unknown"}, Status: ${answerVal.status || "submitted"}]\n${answerVal.code || ""}`;
+      }
       return answerVal.name || "File Uploaded";
+    }
 
     if (q.type === "mcq" || q.type === "true_false") {
       const idx = Number(answerVal);
@@ -178,8 +197,12 @@ export const Evaluation = () => {
     if (answerVal === undefined || answerVal === null || answerVal === "")
       return "No answer provided";
     if (typeof answerVal === "boolean") return answerVal ? "True" : "False";
-    if (typeof answerVal === "object" && !Array.isArray(answerVal))
+    if (typeof answerVal === "object" && !Array.isArray(answerVal)) {
+      if ("code" in answerVal) {
+        return `[Language: ${answerVal.language || "unknown"}, Status: ${answerVal.status || "submitted"}]\n${answerVal.code || ""}`;
+      }
       return answerVal.name || "File Uploaded";
+    }
 
     if (q.type === "mcq" || q.type === "true_false") {
       const idx = Number(answerVal);
@@ -482,7 +505,7 @@ export const Evaluation = () => {
                         <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
                           Student's Answer:
                         </p>
-                        {currentAssessment.type === "coding" ? (
+                        {currentAssessment.type === "coding" || q.type === "coding" ? (
                           <div className="bg-[#1e1e1e] rounded-xl p-4 overflow-x-auto shadow-inner border border-neutral-800 text-neutral-300 font-mono text-xs whitespace-pre-wrap">
                             {answerObj?.answer
                               ? typeof answerObj.answer === "object" &&
@@ -506,13 +529,17 @@ export const Evaluation = () => {
                             <CheckCircle className="w-3.5 h-3.5" /> Expected Correct Answer:
                           </p>
                           <div className="bg-accent-2/10 dark:bg-accent-2 p-4 rounded-xl border border-accent-2/20 dark:border-accent-2 shadow-sm text-sm text-accent-2 dark:text-accent-2">
-                            {(q.correctAnswer !== undefined &&
+                            {((q.correctAnswer !== undefined &&
                               q.correctAnswer !== null &&
                               q.correctAnswer !== "") ||
-                            (q.correctAnswers && q.correctAnswers.length > 0) ? (
+                              (q.correctAnswers && q.correctAnswers.length > 0)) ? (
                               formatAnswerText(
                                 q,
-                                q.correctAnswer !== undefined ? q.correctAnswer : q.correctAnswers,
+                                q.correctAnswer !== undefined &&
+                                  q.correctAnswer !== null &&
+                                  q.correctAnswer !== ""
+                                  ? q.correctAnswer
+                                  : q.correctAnswers,
                               )
                             ) : q.type === "coding" && (q.codingTestCases || q.testCases) ? (
                               <div className="space-y-1.5 mt-1">
@@ -553,7 +580,7 @@ export const Evaluation = () => {
               </h3>
               <button
                 onClick={handleAutoEvaluate}
-                disabled={isEvaluatingAi || currentSub.isEvaluated}
+                disabled={isEvaluatingAi}
                 className="text-[10px] font-bold flex items-center gap-1 text-white bg-[#6C1D5F] hover:bg-[#84117C] px-3 py-1.5 rounded-md shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {isEvaluatingAi ? (
@@ -582,7 +609,13 @@ export const Evaluation = () => {
                           min="0"
                           max={q.marks}
                           value={questionMarks[q.id] !== undefined ? questionMarks[q.id] : ""}
-                          onChange={(e) => handleMarkChange(q.id, Number(e.target.value), q.marks)}
+                          onChange={(e) =>
+                            handleMarkChange(
+                              q.id,
+                              e.target.value === "" ? 0 : Number(e.target.value),
+                              q.marks,
+                            )
+                          }
                           className="w-16 px-2 py-1 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded text-sm text-center font-bold focus:ring-2 focus:ring-[#6C1D5F] focus:outline-none dark:text-white"
                         />
                         <span className="text-xs text-neutral-500 font-bold">/ {q.marks}</span>

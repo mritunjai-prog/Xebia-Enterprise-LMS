@@ -26,10 +26,19 @@ export const StudentDashboard = () => {
 
   if (!currentUser) return null;
 
-  const studentBatchIds = currentUser.batches || [];
+  const studentBatchIds = [
+    ...new Set([
+      ...(currentUser.batches || []),
+      ...(batches || [])
+        .filter((b) => (b.students || []).includes(currentUser.id))
+        .map((b) => b.id),
+    ]),
+  ];
 
   const assignedAssessments = assessments.filter(
-    (a) => a.status === "published" && (a.batches || []).some((bId) => studentBatchIds.includes(bId)),
+    (a) =>
+      a.status === "published" &&
+      (!a.batches || a.batches.length === 0 || a.batches.some((bId) => studentBatchIds.includes(bId))),
   );
 
   const studentSubmissions = submissions.filter((s) => s.studentId === currentUser.id);
@@ -189,7 +198,7 @@ export const StudentDashboard = () => {
                     </div>
                     <div className="pt-2 border-t border-gray-100 dark:border-[#2e2e3e] space-y-2">
                       <div className="flex items-center gap-3 text-xs text-gray-400">
-                        <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {as.duration}m</span>
+                        <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {as.duration} mins</span>
                         <span className="flex items-center gap-1"><HelpCircle className="w-3 h-3" /> {as.questions?.length || 0} Qs</span>
                       </div>
                       <button

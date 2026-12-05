@@ -34,6 +34,7 @@ import {
 import { studentProfile } from "@/features/student/mocks/dummy-data";
 import { useAppStore } from "@/admin/store/useAppStore";
 import { useLMS } from "../../context/LMSContext";
+import { setActiveSession, setActiveToken } from "@/services/api";
 import { clsx } from "clsx";
 import logoPurple from "@/assets/logo-purple.png";
 import logoWhite from "@/assets/logo-white.png";
@@ -351,7 +352,8 @@ export function UnifiedSidebar({ isMobileOpen, setIsMobileOpen, portalType = "st
         </div>
         <button
           onClick={() => {
-            localStorage.removeItem("lms_token");
+            setActiveToken(null);
+            setActiveSession(null);
             window.location.href = "/";
           }}
           className="sidebar-user w-full text-left mt-1 border-none bg-transparent"

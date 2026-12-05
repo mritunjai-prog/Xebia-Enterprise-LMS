@@ -15,7 +15,9 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080
  */
 let activeToken = null;
 try {
-  activeToken = typeof window !== "undefined" ? localStorage.getItem("lms_token") : null;
+  if (typeof window !== "undefined") {
+    activeToken = sessionStorage.getItem("lms_token") || localStorage.getItem("lms_token");
+  }
 } catch {
   /* storage unavailable */
 }
@@ -23,8 +25,13 @@ try {
 export function setActiveToken(token) {
   activeToken = token || null;
   try {
-    if (token) localStorage.setItem("lms_token", token);
-    else localStorage.removeItem("lms_token");
+    if (token) {
+      sessionStorage.setItem("lms_token", token);
+      localStorage.setItem("lms_token", token);
+    } else {
+      sessionStorage.removeItem("lms_token");
+      localStorage.removeItem("lms_token");
+    }
   } catch {
     /* storage unavailable — mirror still holds it */
   }
@@ -32,15 +39,53 @@ export function setActiveToken(token) {
 
 export function getActiveToken() {
   try {
-    const stored = localStorage.getItem("lms_token");
-    if (stored) {
-      activeToken = stored;
-      return stored;
+    // Prefer tab-scoped sessionStorage so logging into another role in a
+    // second browser tab does not overwrite this tab's active JWT.
+    const tabToken = sessionStorage.getItem("lms_token");
+    if (tabToken) {
+      activeToken = tabToken;
+      return tabToken;
+    }
+    const shared = localStorage.getItem("lms_token");
+    if (shared) {
+      activeToken = shared;
+      sessionStorage.setItem("lms_token", shared);
+      return shared;
     }
   } catch {
     /* storage unavailable */
   }
   return activeToken;
+}
+
+export function setActiveSession(user) {
+  try {
+    if (user) {
+      const serialized = JSON.stringify(user);
+      sessionStorage.setItem("session", serialized);
+      localStorage.setItem("session", serialized);
+    } else {
+      sessionStorage.removeItem("session");
+      localStorage.removeItem("session");
+    }
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function getActiveSession() {
+  try {
+    const tabSession = sessionStorage.getItem("session");
+    if (tabSession) return JSON.parse(tabSession);
+    const shared = localStorage.getItem("session");
+    if (shared) {
+      sessionStorage.setItem("session", shared);
+      return JSON.parse(shared);
+    }
+  } catch {
+    /* storage unavailable or malformed */
+  }
+  return null;
 }
 
 /**
@@ -51,8 +96,17 @@ export function getActiveToken() {
  * downstream (client-supplied copies are stripped). The spoofable
  * TEMPORARY_STUDENT_ID fallback is gone with the old pre-auth design.
  */
+const PUBLIC_AUTH_ENDPOINTS = [
+  "/v1/auth/login",
+  "/v1/auth/demo-accounts",
+  "/v1/auth/support-contact",
+  "/v1/auth/recovery/verify",
+  "/v1/auth/recovery/reset",
+];
+
 async function fetchApi(endpoint, options = {}) {
-  const token = getActiveToken();
+  const isPublicAuth = PUBLIC_AUTH_ENDPOINTS.some((prefix) => endpoint.startsWith(prefix));
+  const token = isPublicAuth ? null : getActiveToken();
   const headers = {
     "Content-Type": "application/json",
     ...(token ? { Authorization: `Bearer ${token}`, "X-Lms-Token": token } : {}),
@@ -302,6 +356,7 @@ export const ChatService = {
 
 export const UserService = {
   getUsers: (role) => fetchApi(`/v1/users${role ? "?role=" + role : ""}`),
+  getEnrollableStudents: () => fetchApi("/v1/users/students"),
   getUser: (id) => fetchApi(`/v1/users/${id}`),
   getMe: () => fetchApi("/v1/users/me"),
   // Admin-only account provisioning (zero public sign-up).
@@ -368,45 +423,64 @@ export const AssessmentService = {
   deleteByBatch: (batchId) => fetchApi(`/v1/assessments/batch/${batchId}`, { method: "DELETE" }),
 };
 
+const parseSubmissionAnswers = (sub) => {
+  if (!sub) return sub;
+  return {
+    ...sub,
+    answers: sub.answers?.map((a) => {
+      let parsed = a.answer;
+      try {
+        if (
+          parsed &&
+          typeof parsed === "string" &&
+          (parsed.startsWith("[") || parsed.startsWith("{"))
+        ) {
+          parsed = JSON.parse(parsed);
+        }
+      } catch (e) {}
+      return { ...a, answer: parsed };
+    }),
+  };
+};
+
+const serializeSubmissionPayload = (data) => ({
+  ...data,
+  answers: data.answers?.map((a) => ({
+    ...a,
+    answer: typeof a.answer === "object" ? JSON.stringify(a.answer) : String(a.answer || ""),
+  })),
+});
+
 export const SubmissionService = {
   getSubmissions: async (studentId) => {
     const data = await fetchApi(`/v1/submissions${studentId ? "?studentId=" + studentId : ""}`);
-    return (data || []).map((sub) => ({
-      ...sub,
-      answers: sub.answers?.map((a) => {
-        let parsed = a.answer;
-        try {
-          if (
-            parsed &&
-            typeof parsed === "string" &&
-            (parsed.startsWith("[") || parsed.startsWith("{"))
-          ) {
-            parsed = JSON.parse(parsed);
-          }
-        } catch (e) {}
-        return { ...a, answer: parsed };
-      }),
-    }));
+    return (data || []).map(parseSubmissionAnswers);
   },
-  createSubmission: (data) => {
-    const payload = {
-      ...data,
-      answers: data.answers?.map((a) => ({
-        ...a,
-        answer: typeof a.answer === "object" ? JSON.stringify(a.answer) : String(a.answer || ""),
-      })),
-    };
-    return fetchApi("/v1/submissions", { method: "POST", body: JSON.stringify(payload) });
+  createSubmission: async (data) => {
+    const saved = await fetchApi("/v1/submissions", {
+      method: "POST",
+      body: JSON.stringify(serializeSubmissionPayload(data)),
+    });
+    return parseSubmissionAnswers(saved);
   },
-  updateSubmission: (id, data) => {
-    const payload = {
-      ...data,
-      answers: data.answers?.map((a) => ({
-        ...a,
-        answer: typeof a.answer === "object" ? JSON.stringify(a.answer) : String(a.answer || ""),
-      })),
-    };
-    return fetchApi(`/v1/submissions/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+  submitSubmission: async (id, data) => {
+    const saved = await fetchApi(`/v1/submissions/${id}/submit`, {
+      method: "POST",
+      body: JSON.stringify(serializeSubmissionPayload(data)),
+    });
+    return parseSubmissionAnswers(saved);
+  },
+  updateSubmission: async (id, data) => {
+    const saved = await fetchApi(`/v1/submissions/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(serializeSubmissionPayload(data)),
+    });
+    return parseSubmissionAnswers(saved);
+  },
+  getSubmissionReview: (id) => fetchApi(`/v1/submissions/${id}/review`),
+  aiGradeSubmission: async (id) => {
+    const saved = await fetchApi(`/v1/submissions/${id}/ai-grade`, { method: "POST" });
+    return parseSubmissionAnswers(saved);
   },
 };
 

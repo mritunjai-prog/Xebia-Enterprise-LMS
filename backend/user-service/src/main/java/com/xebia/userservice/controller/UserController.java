@@ -39,6 +39,13 @@ public class UserController {
         return userService.listForCaller(role);
     }
 
+    /** Active students roster for Trainers/Admins to enroll into batches. */
+    @GetMapping("/students")
+    public List<UserResponse> getEnrollableStudents() {
+        guard.requireTeacherOrAdmin();
+        return userService.listActiveStudents();
+    }
+
     @GetMapping("/me")
     public UserResponse getMe() {
         return userService.getForCaller(guard.callerId());

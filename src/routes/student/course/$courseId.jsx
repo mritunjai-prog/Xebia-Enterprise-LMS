@@ -22,6 +22,7 @@ import {
   Activity,
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
+import { PdfViewer } from "@/components/ui/PdfViewer";
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { clsx } from "clsx";
@@ -58,14 +59,20 @@ function ContentRenderer({ block }) {
   const uiType = parsedData.uiType || type;
   const ensureAbsoluteUrl = (url, resourceType = "image") => {
     if (!url) return "";
-    if (!url.startsWith("http://") && !url.startsWith("https://")) {
-      const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || "izyaykle";
-      // If it doesn't have an extension, assume it's a PDF for document type
-      const hasExtension = url.includes(".");
-      const finalUrl = hasExtension ? url : `${url}.pdf`;
-      return `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${finalUrl}`;
+    if (
+      url.startsWith("http://") ||
+      url.startsWith("https://") ||
+      url.startsWith("data:") ||
+      url.startsWith("blob:") ||
+      url.startsWith("/")
+    ) {
+      return url;
     }
-    return url;
+    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || "izyaykle";
+    // If it doesn't have an extension, assume it's a PDF for document type
+    const hasExtension = url.includes(".");
+    const finalUrl = hasExtension ? url : `${url}.pdf`;
+    return `https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${finalUrl}`;
   };
 
   let dataToRender = "";
@@ -129,9 +136,9 @@ function ContentRenderer({ block }) {
       return (
         <div className="w-full rounded-2xl overflow-hidden shadow-lg border border-[#DEDEDE] dark:border-white/10 bg-[#F7F8FC] dark:bg-[#15151f]">
           {dataToRender ? (
-            <div className="relative group w-full aspect-[4/3] md:aspect-video bg-white">
+            <div className="relative group w-full h-[75vh] min-h-[600px] bg-white">
               {uiType === "PDF" ? (
-                <iframe src={dataToRender} className="w-full h-full border-0" title="PDF Viewer" />
+                <PdfViewer url={dataToRender} title={block.title || "PDF Viewer"} />
               ) : (
                 <iframe
                   src={`https://docs.google.com/viewer?url=${encodeURIComponent(dataToRender)}&embedded=true`}
@@ -142,6 +149,11 @@ function ContentRenderer({ block }) {
               <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
                 <a
                   href={dataToRender}
+                  download={
+                    dataToRender.startsWith("data:")
+                      ? `${(block.title || "document").replace(/[^a-z0-9-_]+/gi, "_")}.pdf`
+                      : undefined
+                  }
                   target="_blank"
                   rel="noreferrer"
                   className="bg-black/60 hover:bg-black/80 text-white p-2 rounded-lg backdrop-blur-sm flex items-center gap-2 text-xs font-bold transition-colors shadow-lg"

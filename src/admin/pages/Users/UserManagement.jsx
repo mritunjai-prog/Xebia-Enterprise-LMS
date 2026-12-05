@@ -25,7 +25,7 @@ import {
   Copy,
   ShieldAlert,
 } from "lucide-react";
-import { UserService, AuthService, TrainerCascadeService } from "@/services/api";
+import { UserService, AuthService, TrainerCascadeService, getActiveSession } from "@/services/api";
 import { useAppStore } from "@/admin/store/useAppStore";
 
 const KpiCard = ({ icon: Icon, label, value, bg, color, description }) => (
@@ -148,11 +148,7 @@ export default function UserManagement() {
   const [bulkText, setBulkText] = useState("");
 
   const currentUserId = useMemo(() => {
-    try {
-      return JSON.parse(localStorage.getItem("session") || "null")?.id || null;
-    } catch {
-      return null;
-    }
+    return getActiveSession()?.id || null;
   }, []);
 
   const fetchUsers = async () => {

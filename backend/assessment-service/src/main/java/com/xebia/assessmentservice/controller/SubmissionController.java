@@ -65,12 +65,51 @@ public class SubmissionController {
         // Force identity + ignore any client-supplied grading material.
         submission.setId(null);
         submission.setStudentId(callerId);
+        submission.setEvaluatedBy(null);
+        submission.setRemarks(null);
+        if ("submitted".equalsIgnoreCase(submission.getStatus())) {
+            return submissionService.createAndEvaluateSubmitted(submission);
+        }
+        submission.setStatus("in_progress");
         submission.setScore(null);
         submission.setPercentage(null);
         submission.setIsEvaluated(false);
-        submission.setEvaluatedBy(null);
-        submission.setRemarks(null);
         return submissionService.createSubmission(submission);
+    }
+
+    /** Student finalizes an in-progress attempt; server evaluates objective + AI questions. */
+    @PostMapping("/{id}/submit")
+    public Submission submitAttempt(@PathVariable String id, @RequestBody Submission payload) {
+        guard.requireStudent();
+        return submissionService.submitAttempt(id, TenantContext.callerId(), payload);
+    }
+
+    /** Answer-key & explanation review for a submitted attempt (available after submission). */
+    @GetMapping("/{id}/review")
+    public java.util.Map<String, java.util.Map<String, Object>> getSubmissionReview(@PathVariable String id) {
+        guard.requireAuthenticated();
+        return submissionService.getSubmissionReview(
+                id,
+                TenantContext.callerId(),
+                guard.isAdmin(),
+                guard.hasRole("TEACHER"));
+    }
+
+    /** Trainer/Admin 1-click server-side AI auto-grading for any submission. */
+    @PostMapping("/{id}/ai-grade")
+    public Submission aiGradeSubmission(@PathVariable String id) {
+        guard.requireTeacherOrAdmin();
+        Submission existing = submissionService.getById(id);
+        if (existing == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission not found");
+        }
+        if (!guard.isAdmin()) {
+            String callerId = TenantContext.callerId();
+            if (existing.getStudentId() == null || !teamStudentIds(callerId).contains(existing.getStudentId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This submission is not in your team");
+            }
+        }
+        return submissionService.autoGradeExistingSubmission(id);
     }
 
     /** Grading — Trainer (team-scoped) or Admin only; stamps evaluatedBy. */

@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "@tanstack/react-router";
 import { useLMS } from "../context/LMSContext";
+import { UserService } from "../services/api";
 import { toast } from "../components/Toast";
 import {
   ArrowLeft,
@@ -27,7 +28,28 @@ import { motion, AnimatePresence } from "framer-motion";
 export const BatchDetail = () => {
   const { id } = useParams({ strict: false });
   const navigate = useNavigate();
-  const { batches, students, assessments, getBatchProgress, editBatch, deleteBatch } = useLMS();
+  const { batches, students, assessments, getBatchProgress, editBatch, deleteBatch, currentUser } = useLMS();
+  const [enrollableStudents, setEnrollableStudents] = useState([]);
+
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    UserService.getEnrollableStudents()
+      .then((list) => {
+        if (Array.isArray(list)) setEnrollableStudents(list);
+      })
+      .catch((err) => console.error("Failed to load enrollable students:", err));
+  }, [currentUser?.id]);
+
+  const availableStudents = useMemo(() => {
+    const byId = new Map();
+    for (const s of enrollableStudents) {
+      if (s?.id) byId.set(s.id, s);
+    }
+    for (const s of students) {
+      if (s?.id && !byId.has(s.id)) byId.set(s.id, s);
+    }
+    return Array.from(byId.values());
+  }, [enrollableStudents, students]);
 
   const [isAddStudentsModalOpen, setIsAddStudentsModalOpen] = useState(false);
   const [tempStudentIds, setTempStudentIds] = useState([]);
@@ -53,8 +75,10 @@ export const BatchDetail = () => {
 
   // Pre-calculate stats
   const enrolledStudents = useMemo(() => {
-    return (batch?.students || []).map((sId) => students.find((s) => s.id === sId)).filter(Boolean);
-  }, [batch?.students, students]);
+    return (batch?.students || [])
+      .map((sId) => availableStudents.find((s) => s.id === sId))
+      .filter(Boolean);
+  }, [batch?.students, availableStudents]);
 
   const avgScore = useMemo(() => {
     if (enrolledStudents.length === 0) return 0;
@@ -126,13 +150,13 @@ export const BatchDetail = () => {
 
   const handleSelectAll = () => {
     if (!studentSearch) {
-      if (tempStudentIds.length === students.length) {
+      if (tempStudentIds.length === availableStudents.length) {
         setTempStudentIds([]);
       } else {
-        setTempStudentIds(students.map((s) => s.id));
+        setTempStudentIds(availableStudents.map((s) => s.id));
       }
     } else {
-      const filteredIds = students
+      const filteredIds = availableStudents
         .filter(
           (s) =>
             s.name.toLowerCase().includes(studentSearch.toLowerCase()) ||
@@ -159,13 +183,13 @@ export const BatchDetail = () => {
   };
 
   const filteredStudents = useMemo(() => {
-    if (!studentSearch) return students;
-    return students.filter(
+    if (!studentSearch) return availableStudents;
+    return availableStudents.filter(
       (s) =>
         s.name.toLowerCase().includes(studentSearch.toLowerCase()) ||
         s.email.toLowerCase().includes(studentSearch.toLowerCase()),
     );
-  }, [students, studentSearch]);
+  }, [availableStudents, studentSearch]);
 
   const setInitialIconState = (iconString) => {
     if (!iconString) {
@@ -674,7 +698,7 @@ export const BatchDetail = () => {
                     </div>
                     <div className="flex items-center gap-3 text-xs font-semibold text-neutral-500">
                       <span className="flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" /> {asmt.duration}m
+                        <Clock className="w-3.5 h-3.5" /> {asmt.duration} mins
                       </span>
                       <span className="flex items-center gap-1">
                         <CheckCircle className="w-3.5 h-3.5" /> {asmt.type}

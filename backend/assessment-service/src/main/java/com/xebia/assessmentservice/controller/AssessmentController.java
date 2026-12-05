@@ -59,12 +59,12 @@ public class AssessmentController {
     public List<java.util.Map<String, Object>> getAssessmentsForStudents() {
         guard.requireStudent();
         List<String> myBatchIds = teamClient.studentBatchIds(TenantContext.callerId());
-        List<Assessment> source = myBatchIds.isEmpty()
-                ? assessmentService.getAllAssessments() // no batches -> global open assessments
-                : assessmentService.getAllAssessments().stream()
-                        .filter(a -> a.getBatches() == null || a.getBatches().isEmpty()
-                                || intersects(a.getBatches(), new HashSet<>(myBatchIds)))
-                        .toList();
+        Set<String> myBatchSet = new HashSet<>(myBatchIds);
+        List<Assessment> source = assessmentService.getAllAssessments().stream()
+                .filter(a -> "published".equalsIgnoreCase(a.getStatus()))
+                .filter(a -> a.getBatches() == null || a.getBatches().isEmpty()
+                        || (!myBatchSet.isEmpty() && intersects(a.getBatches(), myBatchSet)))
+                .toList();
         return buildStudentViews(source);
     }
 

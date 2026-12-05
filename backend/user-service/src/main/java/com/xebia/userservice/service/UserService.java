@@ -87,6 +87,15 @@ public class UserService {
         return out;
     }
 
+    /** Active student roster available to Trainers and Admins for batch enrollment. */
+    public List<UserResponse> listActiveStudents() {
+        return userRepository.findAll().stream()
+                .filter(u -> "student".equalsIgnoreCase(AuthService.normalizeRole(u.getRole())))
+                .filter(u -> !Boolean.FALSE.equals(u.getActive()))
+                .map(UserResponse::from)
+                .toList();
+    }
+
     /** Single user with ownership check (self / team-student / admin). */
     public UserResponse getForCaller(String id) {
         String callerId = requireCaller();

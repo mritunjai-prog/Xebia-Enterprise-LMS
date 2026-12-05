@@ -64,6 +64,7 @@ public final class RouteRolePolicy {
             new Rule(HttpMethod.PUT, "/api/v1/users/**", ADMIN),
             new Rule(HttpMethod.PATCH, "/api/v1/users/**", ADMIN),             // activate/suspend
             new Rule(HttpMethod.DELETE, "/api/v1/users/**", ADMIN),            // delete + /all
+            new Rule(HttpMethod.GET, "/api/v1/users/students", TEACHER_ADMIN), // active students for batch enrollment
             new Rule(HttpMethod.GET, "/api/v1/users/**", ANY_AUTHENTICATED),   // ownership-scoped in service
 
             // ---- Chat (Student Study Bot) & Feedback ------------------------
@@ -111,8 +112,9 @@ public final class RouteRolePolicy {
 
             // ---- Submissions -------------------------------------------------
             new Rule(HttpMethod.DELETE, "/api/v1/submissions/all", ADMIN),
-            new Rule(HttpMethod.POST, "/api/v1/submissions", STUDENT),         // student submits own
-            new Rule(null, "/api/v1/submissions/**", TEACHER_ADMIN),           // grading PUT / delete
+            new Rule(HttpMethod.POST, "/api/v1/submissions/*/submit", STUDENT), // student submits own attempt
+            new Rule(HttpMethod.POST, "/api/v1/submissions", STUDENT),          // student starts/submits own
+            new Rule(null, "/api/v1/submissions/**", TEACHER_ADMIN),            // grading PUT / delete
             new Rule(HttpMethod.GET, "/api/v1/submissions", ANY_AUTHENTICATED),
             new Rule(HttpMethod.GET, "/api/v1/submissions/**", ANY_AUTHENTICATED),
 

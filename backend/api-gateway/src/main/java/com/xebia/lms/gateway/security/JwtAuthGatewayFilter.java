@@ -83,6 +83,14 @@ public class JwtAuthGatewayFilter implements GlobalFilter, Ordered {
         }
         RouteRolePolicy.Decision preDecision = RouteRolePolicy.evaluate(method.name(), path, null);
         if (preDecision == RouteRolePolicy.Decision.PUBLIC) {
+            if (!"/api/v1/auth/state".equals(path)) {
+                // Strip any stale/expired Bearer token before forwarding public auth endpoints
+                // (e.g. /login) so downstream SecurityIdentityFilter does not reject them with 401.
+                stripped.headers(headers -> {
+                    headers.remove(HttpHeaders.AUTHORIZATION);
+                    headers.remove("X-Lms-Token");
+                });
+            }
             return chain.filter(exchange.mutate().request(stripped.build()).build());
         }
 

@@ -19,6 +19,7 @@ import {
   BarChart,
 } from "lucide-react";
 import { useAppStore } from "../../store/useAppStore";
+import { setActiveSession, setActiveToken } from "@/services/api";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import logoPurple from "../../../assets/logo-purple.png";
 import logoWhite from "../../../assets/logo-white.png";
@@ -259,7 +260,8 @@ export function Sidebar({ isMobileOpen, setIsMobileOpen }) {
         <div className="sidebar-footer mt-auto">
           <div
             onClick={() => {
-              localStorage.removeItem("lms_token");
+              setActiveToken(null);
+              setActiveSession(null);
               window.close();
             }}
             className="sidebar-user"

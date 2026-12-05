@@ -88,7 +88,60 @@ export const TakeCoding = () => {
   const [secondsLeft, setSecondsLeft] = useState((Number(assessment.duration) || 60) * 60);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [isFinalizing, setIsFinalizing] = useState(false);
   const [sidebarTab, setSidebarTab] = useState("problem");
+
+  const getAllowedLanguagesForProblem = (prob) => {
+    let allowed = prob?.codingLanguagesAllowed?.length
+      ? prob.codingLanguagesAllowed
+      : ["javascript", "python", "java", "cpp", "c"];
+    if (
+      assessment?.codingLanguageLocked ||
+      (!assessment?.allowMultipleLanguages && assessment?.language)
+    ) {
+      allowed = [assessment.language || "javascript"];
+    }
+    return allowed;
+  };
+
+  const getProblemTemplate = (prob, lang) =>
+    prob?.codingTemplates?.[lang] ||
+    (lang === "javascript" || !prob?.codingTemplates ? prob?.starterCode : "") ||
+    `// Write your ${lang} solution here`;
+
+  const getProblemTestCases = (prob) =>
+    prob?.codingTestCases?.length ? prob.codingTestCases : prob?.testCases || [];
+
+  const getPublicTestCases = (prob) => {
+    const all = getProblemTestCases(prob);
+    const explicitPublic = all.filter((tc) => tc.visibility === "public");
+    return explicitPublic.length > 0 ? explicitPublic : all;
+  };
+
+  const getDraftLangKey = (probId) => `draft_lang_${assessment.id}_${probId}`;
+  const getDraftCodeKey = (probId, lang) => `draft_code_${assessment.id}_${probId}_${lang}`;
+
+  const resolveProblemDraft = (prob) => {
+    if (currentProblem && prob.id === currentProblem.id) {
+      return { code: codeValue, language: selectedLanguage };
+    }
+    const allowed = getAllowedLanguagesForProblem(prob);
+    const savedLang =
+      localStorage.getItem(getDraftLangKey(prob.id)) ||
+      (allowed.includes("javascript") ? "javascript" : allowed[0]);
+    const savedCode = localStorage.getItem(getDraftCodeKey(prob.id, savedLang));
+    if (savedCode !== null) {
+      return { code: savedCode, language: savedLang };
+    }
+    // Check any allowed language draft in case user typed in another language
+    for (const lang of allowed) {
+      const altCode = localStorage.getItem(getDraftCodeKey(prob.id, lang));
+      if (altCode !== null && altCode.trim() !== "") {
+        return { code: altCode, language: lang };
+      }
+    }
+    return { code: "", language: savedLang };
+  };
 
   // Resizer states
   const [leftWidth, setLeftWidth] = useState(50);
@@ -155,47 +208,20 @@ export const TakeCoding = () => {
     codingSubmissionsRef.current = codingSubmissions;
   }, [codingSubmissions]);
 
-  // Handle global auto-submit on exit
+  // Warn if closing tab mid-attempt; do not auto-submit on React re-renders/unmount
+  // because drafts stay persisted and transient cleanup runs on context updates.
   useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (!isSubmittedRef.current) {
         e.preventDefault();
-        e.returnValue = ""; // Required for browser to show confirmation dialog
+        e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
-
     return () => {
       window.removeEventListener("beforeunload", handleBeforeUnload);
-      // If component unmounts and we haven't submitted yet, force submit
-      if (!isSubmittedRef.current && submission) {
-        isSubmittedRef.current = true;
-        // Call finalize logic without navigating since we're already unmounting
-        const studentSubs = codingSubmissionsRef.current.filter(
-          (sub) => sub.assessmentId === assessment.id && sub.studentId === currentUser.id,
-        );
-        const formattedAnswers = problems.map((p) => {
-          const match = studentSubs.find((s) => s.problemId === p.id);
-          return {
-            questionId: p.id,
-            answer: {
-              code:
-                match?.code ||
-                localStorage.getItem(`draft_code_${assessment.id}_${p.id}_javascript`) ||
-                "// No submission",
-              language: match?.language || "javascript",
-              status: match?.status || "Wrong Answer",
-              score: match?.score || 0,
-              submittedAt: match?.submittedAt || new Date().toISOString(),
-            },
-          };
-        });
-        submitAssessment(submission.id, formattedAnswers).catch(() => {
-          console.error("Teardown submission could not be persisted.");
-        });
-      }
     };
-  }, [submission, assessment, problems, currentUser.id, submitAssessment]);
+  }, []);
 
   // 2. Countdown Timer ticking
   useEffect(() => {
@@ -213,40 +239,21 @@ export const TakeCoding = () => {
   useEffect(() => {
     if (!currentProblem) return;
 
-    // Default to the first allowed language of the current problem
-    let allowed = currentProblem.codingLanguagesAllowed || [
-      "javascript",
-      "python",
-      "java",
-      "cpp",
-      "c",
-    ];
-    if (
-      assessment.codingLanguageLocked ||
-      (!assessment.allowMultipleLanguages && assessment.language)
-    ) {
-      allowed = [assessment.language || "javascript"];
-    } else if (
-      currentProblem.codingLanguagesAllowed &&
-      currentProblem.codingLanguagesAllowed.length > 0
-    ) {
-      allowed = currentProblem.codingLanguagesAllowed;
-    }
-    const initialLang = allowed.includes("javascript") ? "javascript" : allowed[0];
+    const allowed = getAllowedLanguagesForProblem(currentProblem);
+    const savedLang = localStorage.getItem(getDraftLangKey(currentProblem.id));
+    const initialLang =
+      savedLang && allowed.includes(savedLang)
+        ? savedLang
+        : allowed.includes("javascript")
+          ? "javascript"
+          : allowed[0];
     setSelectedLanguage(initialLang);
 
-    // Try to load autosave draft from LocalStorage
-    const draftKey = `draft_code_${assessment.id}_${currentProblem.id}_${initialLang}`;
-    const savedCode = localStorage.getItem(draftKey);
-
+    const savedCode = localStorage.getItem(getDraftCodeKey(currentProblem.id, initialLang));
     if (savedCode) {
       setCodeValue(savedCode);
     } else {
-      // Load starter template
-      const template =
-        currentProblem.codingTemplates?.[initialLang] ||
-        `// Write your ${initialLang} solution here`;
-      setCodeValue(template);
+      setCodeValue(getProblemTemplate(currentProblem, initialLang));
     }
 
     // Clear evaluation console outputs
@@ -257,21 +264,15 @@ export const TakeCoding = () => {
 
   // 4. Handle language change, loading respective drafts/templates
   const handleLanguageChange = (lang) => {
-    // Save current draft before switching
-    const currentDraftKey = `draft_code_${assessment.id}_${currentProblem.id}_${selectedLanguage}`;
-    localStorage.setItem(currentDraftKey, codeValue);
-
+    localStorage.setItem(getDraftCodeKey(currentProblem.id, selectedLanguage), codeValue);
+    localStorage.setItem(getDraftLangKey(currentProblem.id), lang);
     setSelectedLanguage(lang);
 
-    // Load next draft/template
-    const nextDraftKey = `draft_code_${assessment.id}_${currentProblem.id}_${lang}`;
-    const savedCode = localStorage.getItem(nextDraftKey);
+    const savedCode = localStorage.getItem(getDraftCodeKey(currentProblem.id, lang));
     if (savedCode) {
       setCodeValue(savedCode);
     } else {
-      const template =
-        currentProblem.codingTemplates?.[lang] || `// Write your ${lang} solution here`;
-      setCodeValue(template);
+      setCodeValue(getProblemTemplate(currentProblem, lang));
     }
   };
 
@@ -279,10 +280,8 @@ export const TakeCoding = () => {
   const handleEditorChange = (value) => {
     const val = value || "";
     setCodeValue(val);
-
-    // Save in draft key
-    const draftKey = `draft_code_${assessment.id}_${currentProblem.id}_${selectedLanguage}`;
-    localStorage.setItem(draftKey, val);
+    localStorage.setItem(getDraftLangKey(currentProblem.id), selectedLanguage);
+    localStorage.setItem(getDraftCodeKey(currentProblem.id, selectedLanguage), val);
   };
 
   // Fullscreen support
@@ -326,8 +325,9 @@ export const TakeCoding = () => {
     try {
       const problemStatement =
         currentProblem.codingExplanation || currentProblem.question || currentProblem.text;
-      const testCases = currentProblem.codingTestCases || [];
-      const publicCases = testCases.filter((tc) => tc.visibility === "public");
+      const publicCases = useCustomInput
+        ? [{ id: "custom", input: customInput, output: "", visibility: "public" }]
+        : getPublicTestCases(currentProblem);
 
       const aiResult = await evaluateCodeExecution(
         codeValue,
@@ -369,8 +369,9 @@ export const TakeCoding = () => {
     );
 
     try {
-      const problemStatement = currentProblem.codingExplanation || currentProblem.question;
-      const testCases = currentProblem.codingTestCases || [];
+      const problemStatement =
+        currentProblem.codingExplanation || currentProblem.question || currentProblem.text;
+      const testCases = getProblemTestCases(currentProblem);
 
       const res = await evaluateFinalSubmission(
         codeValue,
@@ -469,48 +470,118 @@ export const TakeCoding = () => {
 
   // Submit complete Assessment (Final submission)
   const handleFinalizeExam = async () => {
-    // Collect all sub-submissions for this assessment to calculate total standard submission
-    const studentSubs = codingSubmissions.filter(
-      (sub) => sub.assessmentId === assessment.id && sub.studentId === currentUser.id,
-    );
+    if (isFinalizing) return;
+    setIsFinalizing(true);
 
-    // Sum scores of each problem
-    const totalScoreEarned = problems.reduce((sum, p) => {
-      const match = studentSubs.find((s) => s.problemId === p.id);
-      return sum + (match?.score || 0);
-    }, 0);
-
-    // Map answers for the standard lms submission
-    const formattedAnswers = problems.map((p) => {
-      const match = studentSubs.find((s) => s.problemId === p.id);
-      return {
-        questionId: p.id,
-        answer: {
-          code:
-            match?.code ||
-            localStorage.getItem(`draft_code_${assessment.id}_${p.id}_javascript`) ||
-            "// No submission",
-          language: match?.language || "javascript",
-          status: match?.status || "Wrong Answer",
-          score: match?.score || 0,
-          submittedAt: match?.submittedAt || new Date().toISOString(),
-        },
-      };
-    });
-
-    // Save standard LMS submission — only celebrate once the server has it
-    isSubmittedRef.current = true;
     try {
-      const lmsSub = await submitAssessment(submission.id, formattedAnswers);
+      // Ensure live editor buffer is saved before grading/collecting
+      if (currentProblem) {
+        localStorage.setItem(getDraftLangKey(currentProblem.id), selectedLanguage);
+        localStorage.setItem(getDraftCodeKey(currentProblem.id, selectedLanguage), codeValue);
+      }
+
+      let activeSubmission = submission;
+      if (!activeSubmission?.id) {
+        activeSubmission = await startAssessment(assessment.id, currentUser.id);
+        setSubmission(activeSubmission);
+      }
+
+      // Match per-problem submissions locked during the current attempt
+      const attemptStartMs = activeSubmission?.startedAt
+        ? new Date(activeSubmission.startedAt).getTime()
+        : 0;
+      const studentSubs = codingSubmissionsRef.current.filter((sub) => {
+        if (sub.assessmentId !== assessment.id || sub.studentId !== currentUser.id) return false;
+        if (!attemptStartMs || !sub.submittedAt) return true;
+        return new Date(sub.submittedAt).getTime() >= attemptStartMs;
+      });
+
+      const formattedAnswers = await Promise.all(
+        problems.map(async (p) => {
+          const match = studentSubs.find((s) => s.problemId === p.id);
+          if (match) {
+            return {
+              questionId: p.id,
+              answer: {
+                code: match.code,
+                language: match.language || "javascript",
+                status: match.status || "Pending Review",
+                score: match.score || 0,
+                submittedAt: match.submittedAt || new Date().toISOString(),
+              },
+            };
+          }
+
+          const { code: draftCode, language: draftLang } = resolveProblemDraft(p);
+          const trimmed = (draftCode || "").trim();
+          const starter = (getProblemTemplate(p, draftLang) || "").trim();
+          const hasWrittenCode = Boolean(
+            trimmed && trimmed !== "// No submission" && trimmed !== starter,
+          );
+
+          if (!hasWrittenCode) {
+            return {
+              questionId: p.id,
+              answer: {
+                code: draftCode || "// No submission",
+                language: draftLang,
+                status: "No Submission",
+                score: 0,
+                submittedAt: new Date().toISOString(),
+              },
+            };
+          }
+
+          // Auto-evaluate written draft code if student clicked Finish Exam without Submit Code
+          try {
+            const problemStatement = p.codingExplanation || p.question || p.text || "";
+            const testCases = getProblemTestCases(p);
+            const res = await evaluateFinalSubmission(
+              draftCode,
+              draftLang,
+              problemStatement,
+              testCases,
+              p.marks,
+            );
+            return {
+              questionId: p.id,
+              answer: {
+                code: draftCode,
+                language: draftLang,
+                status: res.finalStatus || "Submitted",
+                score: typeof res.marksEarned === "number" ? res.marksEarned : 0,
+                submittedAt: new Date().toISOString(),
+              },
+            };
+          } catch {
+            return {
+              questionId: p.id,
+              answer: {
+                code: draftCode,
+                language: draftLang,
+                status: "Pending Review",
+                score: 0,
+                submittedAt: new Date().toISOString(),
+              },
+            };
+          }
+        }),
+      );
+
+      // Save standard LMS submission — only celebrate once the server has it
+      isSubmittedRef.current = true;
+      const lmsSub = await submitAssessment(activeSubmission.id, formattedAnswers);
       toast.add("Exam finalized and successfully evaluated!", "success");
       setShowConfirmModal(false);
 
       // Redirect to results page
       const slug = assessment.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "results";
-      navigate({ to: `/student/results/${slug}/${lmsSub.id || submission.id}` });
+      navigate({ to: `/student/results/${slug}/${lmsSub.id || activeSubmission.id}` });
     } catch (err) {
       isSubmittedRef.current = false;
       toast.add(err?.message || "Failed to finalize the exam — please retry.", "error");
+    } finally {
+      setIsFinalizing(false);
     }
   };
 
@@ -1005,10 +1076,7 @@ export const TakeCoding = () => {
                 <button
                   onClick={() => {
                     if (confirm("Reset code to starter template? Your draft will be lost.")) {
-                      const template =
-                        currentProblem.codingTemplates?.[selectedLanguage] ||
-                        `// Write your ${selectedLanguage} solution here`;
-                      setCodeValue(template);
+                      setCodeValue(getProblemTemplate(currentProblem, selectedLanguage));
                     }
                   }}
                   className="w-6 h-6 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 rounded flex items-center justify-center cursor-pointer transition-colors"
@@ -1100,8 +1168,7 @@ export const TakeCoding = () => {
                       "Reset starter template? All modifications in this language for this problem will be lost.",
                     )
                   ) {
-                    const template = currentProblem.codingTemplates?.[selectedLanguage] || "";
-                    setCodeValue(template);
+                    setCodeValue(getProblemTemplate(currentProblem, selectedLanguage));
                     toast.add("Starter template reset successfully.", "info");
                   }
                 }}
@@ -1152,11 +1219,9 @@ export const TakeCoding = () => {
                         <span className="text-[10px] text-[#01AC9F]">Click run to validate</span>
                       </div>
                       <div className="space-y-2">
-                        {(currentProblem.codingTestCases || [])
-                          .filter((tc) => tc.visibility === "public")
-                          .map((tc, i) => (
+                        {getPublicTestCases(currentProblem).map((tc, i) => (
                             <div
-                              key={tc.id}
+                              key={tc.id || i}
                               className="p-3 bg-neutral-100 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-850 rounded-lg space-y-1"
                             >
                               <span className="text-[10px] font-bold text-neutral-500 uppercase">
@@ -1166,13 +1231,13 @@ export const TakeCoding = () => {
                                 <div>
                                   <span className="text-neutral-500">Input:</span>{" "}
                                   <span className="text-neutral-700 dark:text-neutral-300 font-mono">
-                                    {tc.input.replace("\n", " ")}
+                                    {String(tc.input ?? "").replace("\n", " ")}
                                   </span>
                                 </div>
                                 <div>
                                   <span className="text-neutral-500">Expected:</span>{" "}
                                   <span className="text-emerald-500 font-mono">
-                                    {tc.expectedOutput}
+                                    {tc.expectedOutput ?? tc.output ?? tc.expected}
                                   </span>
                                 </div>
                               </div>
@@ -1239,7 +1304,7 @@ export const TakeCoding = () => {
                               <span>
                                 Input:{" "}
                                 <strong className="text-white">
-                                  {tr.input.replace("\n", " ")}
+                                  {String(tr.input ?? "").replace("\n", " ")}
                                 </strong>
                               </span>
                               <span>
@@ -1357,6 +1422,8 @@ export const TakeCoding = () => {
                     const match = codingSubmissions.find(
                       (sub) => sub.problemId === prob.id && sub.studentId === currentUser.id,
                     );
+                    const { code: draftCode } = resolveProblemDraft(prob);
+                    const hasDraft = Boolean(draftCode && draftCode.trim() && draftCode.trim() !== "// No submission");
                     return (
                       <div
                         key={prob.id}
@@ -1366,9 +1433,9 @@ export const TakeCoding = () => {
                           Q{i + 1}: {prob.question}
                         </span>
                         <span
-                          className={`font-bold ${match ? "text-green-400" : "text-neutral-500"}`}
+                          className={`font-bold ${match ? "text-green-400" : hasDraft ? "text-amber-400" : "text-neutral-500"}`}
                         >
-                          {match ? `LOCKED (${match.score} pts)` : "UNSUBMITTED"}
+                          {match ? `LOCKED (${match.score} pts)` : hasDraft ? "DRAFT READY (WILL AUTO-SUBMIT)" : "UNSUBMITTED"}
                         </span>
                       </div>
                     );
@@ -1385,9 +1452,10 @@ export const TakeCoding = () => {
                 </button>
                 <button
                   onClick={handleFinalizeExam}
-                  className="px-5 py-2 bg-[#6C1D5F] hover:bg-[#84117C] text-white font-display font-bold rounded-2xl text-xs uppercase tracking-wider shadow-lg shadow-purple-900/20 cursor-pointer"
+                  disabled={isFinalizing}
+                  className="px-5 py-2 bg-[#6C1D5F] hover:bg-[#84117C] text-white font-display font-bold rounded-2xl text-xs uppercase tracking-wider shadow-lg shadow-purple-900/20 cursor-pointer disabled:opacity-60"
                 >
-                  Finalize and Exit
+                  {isFinalizing ? "Evaluating & Submitting..." : "Finalize and Exit"}
                 </button>
               </div>
             </motion.div>

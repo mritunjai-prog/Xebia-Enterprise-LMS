@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useLayoutEffect } from "react";
 import { UnifiedLayout } from "@/components/layout/unified-layout";
-import { getActiveToken } from "../services/api";
+import { getActiveSession, getActiveToken } from "../services/api";
 
 export const Route = createFileRoute("/admin")({
   component: AdminLayout,
@@ -17,7 +17,7 @@ function AdminLayout() {
   useLayoutEffect(() => {
     try {
       const token = getActiveToken();
-      const user = JSON.parse(localStorage.getItem("session") || "null");
+      const user = getActiveSession();
       if (!token || String(user?.role || "").toLowerCase() !== "admin") {
         navigate({ to: "/" });
         return;

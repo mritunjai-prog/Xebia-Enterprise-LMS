@@ -112,6 +112,8 @@ services:
     build:
       context: .
       dockerfile: assessment-service/Dockerfile
+    env_file:
+      - .env
     environment:
       SERVER_PORT: 8086
       DB_HOST: postgres
@@ -122,6 +124,8 @@ services:
       SERVICES_BATCH: http://batch-service:8085
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
       JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
     ports:
       - "8086:8086"
     depends_on:

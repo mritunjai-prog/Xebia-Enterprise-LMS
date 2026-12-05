@@ -79,6 +79,50 @@ export const EnterpriseBuilderLayout = ({ onBack, initialAssessment }) => {
   const isConfigComplete =
     config.title && config.topic && config.course && config.difficulty && config.duration && config.marks;
 
+  const MANUAL_QUESTION_TYPES = new Set(["short_answer", "paragraph", "file_upload", "assignment"]);
+  const buildAssessmentPayload = (statusValue) => {
+    const nowStr = new Date().toISOString().split("T")[0];
+    const resolvedType = config.type === "Mixed Types (All)" ? "mixed" : config.type || "mcq";
+    const manualGrade = questions.some((q) =>
+      MANUAL_QUESTION_TYPES.has((q.type || "").toLowerCase()),
+    );
+    const calculatedMarks =
+      parseInt(config.marks) || questions.reduce((sum, q) => sum + (q.marks || 1), 0);
+
+    return {
+      title: statusValue === "draft" ? config.title || "Untitled Assessment" : config.title,
+      topic: config.topic || "",
+      course: config.course || "",
+      subject: config.course || config.topic,
+      description: config.description || "",
+      type: resolvedType,
+      status: statusValue,
+      // Keep server-assigned question ids untouched: regenerating them
+      // on every save broke submission auto-grading matching.
+      questions,
+      duration: parseInt(config.duration) || 0,
+      marks: calculatedMarks,
+      difficulty: config.difficulty || "Easy",
+      startDate: config.startDate || nowStr,
+      startTime: config.startTime || "",
+      endDate: config.endDate || "2099-12-31",
+      endTime: config.endTime || "",
+      dueDate: config.endDate || "2099-12-31",
+      batches: config.batches || [],
+      // Backend entity field is attemptsAllowed; maxAttempts alone was
+      // silently dropped by Jackson, so the setting never persisted.
+      attemptsAllowed: parseInt(config.maxAttempts) || 1,
+      maxAttempts: parseInt(config.maxAttempts) || 1,
+      autoGrade: !manualGrade,
+      manualGrade,
+      negativeMarking: config.quickSettings?.negativeMarking || false,
+      negativeMarksValue: config.quickSettings?.negativeMarksValue || 25,
+      shuffleQuestions: config.quickSettings?.shuffleQuestions || false,
+      autoSubmit: config.quickSettings?.autoSubmit || false,
+      passingMarks: config.passingMarks ?? 75,
+    };
+  };
+
   return (
     <div className="flex flex-col h-[calc(100vh-6rem)] -mt-6 -mx-6 bg-neutral-100 dark:bg-black overflow-hidden">
       {/* Tab Header */}
@@ -202,38 +246,7 @@ export const EnterpriseBuilderLayout = ({ onBack, initialAssessment }) => {
         <div className="flex items-center gap-3">
           <button
             onClick={async () => {
-              const nowStr = new Date().toISOString().split("T")[0];
-              const draftAssessment = {
-                title: config.title || "Untitled Assessment",
-                topic: config.topic || "",
-                course: config.course || "",
-                subject: config.course || config.topic,
-                description: config.description || "",
-                type: config.type === "Mixed Types (All)" ? "mixed" : config.type || "mcq",
-                status: "draft",
-                // Keep server-assigned question ids untouched: regenerating them
-                // on every save broke submission auto-grading matching.
-                questions,
-                duration: parseInt(config.duration) || 0,
-                marks:
-                  parseInt(config.marks) || questions.reduce((sum, q) => sum + (q.marks || 1), 0),
-                difficulty: config.difficulty || "Easy",
-                startDate: config.startDate || nowStr,
-                startTime: config.startTime || "",
-                endDate: config.endDate || "2099-12-31",
-                endTime: config.endTime || "",
-                dueDate: config.endDate || "2099-12-31",
-                batches: config.batches || [],
-                // Backend entity field is attemptsAllowed; maxAttempts alone was
-                // silently dropped by Jackson, so the setting never persisted.
-                attemptsAllowed: parseInt(config.maxAttempts) || 1,
-                maxAttempts: parseInt(config.maxAttempts) || 1,
-                negativeMarking: config.quickSettings?.negativeMarking || false,
-                negativeMarksValue: config.quickSettings?.negativeMarksValue || 25,
-                shuffleQuestions: config.quickSettings?.shuffleQuestions || false,
-                autoSubmit: config.quickSettings?.autoSubmit || false,
-                passingMarks: config.passingMarks ?? 75,
-              };
+              const draftAssessment = buildAssessmentPayload("draft");
               try {
                 if (initialAssessment) {
                   await editAssessment(initialAssessment.id, draftAssessment);
@@ -339,6 +352,14 @@ export const EnterpriseBuilderLayout = ({ onBack, initialAssessment }) => {
                     </div>
                     <div>
                       <span className="block text-[10px] font-bold text-neutral-500 uppercase tracking-wider">
+                        Duration
+                      </span>
+                      <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                        {config.duration || 0} mins
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] font-bold text-neutral-500 uppercase tracking-wider">
                         Status
                       </span>
                       <span className="font-bold text-destructive">Draft</span>
@@ -392,37 +413,7 @@ export const EnterpriseBuilderLayout = ({ onBack, initialAssessment }) => {
                 </button>
                 <button
                   onClick={async () => {
-                    // Save assessment
-                    const nowStr = new Date().toISOString().split("T")[0];
-                    const newAssessment = {
-                      title: config.title,
-                      topic: config.topic || "",
-                      course: config.course || "",
-                      subject: config.course || config.topic,
-                      description: config.description || "",
-                      type: config.type === "Mixed Types (All)" ? "mixed" : config.type,
-                      status: "published",
-                      // Keep server-assigned question ids (see draft-save note).
-                      questions,
-                      duration: parseInt(config.duration) || 0,
-                      marks:
-                        parseInt(config.marks) ||
-                        questions.reduce((sum, q) => sum + (q.marks || 1), 0),
-                      difficulty: config.difficulty || "Easy",
-                      startDate: config.startDate || nowStr,
-                      startTime: config.startTime || "",
-                      endDate: config.endDate || "2099-12-31",
-                      endTime: config.endTime || "",
-                      dueDate: config.endDate || "2099-12-31",
-                      batches: config.batches || [],
-                      attemptsAllowed: parseInt(config.maxAttempts) || 1,
-                      maxAttempts: parseInt(config.maxAttempts) || 1,
-                      negativeMarking: config.quickSettings?.negativeMarking || false,
-                      negativeMarksValue: config.quickSettings?.negativeMarksValue || 25,
-                      shuffleQuestions: config.quickSettings?.shuffleQuestions || false,
-                      autoSubmit: config.quickSettings?.autoSubmit || false,
-                      passingMarks: config.passingMarks ?? 75,
-                    };
+                    const newAssessment = buildAssessmentPayload("published");
 
                     try {
                       if (!initialAssessment) {

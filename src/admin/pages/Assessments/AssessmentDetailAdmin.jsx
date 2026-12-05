@@ -167,7 +167,7 @@ export default function AssessmentDetailAdmin() {
             <div className="flex flex-wrap items-center gap-2 mt-3">
               <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white/20">{(assessment.type || "mcq").toUpperCase().replace("_", " ")}</span>
               <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white/15">{assessment.difficulty}</span>
-              <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white/15 flex items-center gap-1"><Clock className="w-3 h-3" /> {assessment.duration}m</span>
+              <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white/15 flex items-center gap-1"><Clock className="w-3 h-3" /> {assessment.duration} mins</span>
               <span className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white/15">{assessment.marks} pts</span>
             </div>
           </div>

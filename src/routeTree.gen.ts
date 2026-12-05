@@ -84,6 +84,7 @@ import { Route as AdminAnalyticsAiRouteImport } from './routes/admin/analytics/a
 import { Route as AdminAnalyticsAnalyticsIndexRouteImport } from './routes/admin/analytics/analytics/index'
 import { Route as StudentResultsSlugIdRouteImport } from './routes/student/results/$slug/$id'
 import { Route as AdminSubmodulesSubmoduleIdContentRouteImport } from './routes/admin/submodules/$submoduleId/content'
+import { Route as AdminEventsEventIdRegistrationsRouteImport } from './routes/admin/events/$eventId/registrations'
 
 const TrainerRoute = TrainerRouteImport.update({
   id: '/trainer',
@@ -475,6 +476,12 @@ const AdminSubmodulesSubmoduleIdContentRoute =
     path: '/submodules/$submoduleId/content',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminEventsEventIdRegistrationsRoute =
+  AdminEventsEventIdRegistrationsRouteImport.update({
+    id: '/events/$eventId/registrations',
+    path: '/events/$eventId/registrations',
+    getParentRoute: () => AdminRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -549,6 +556,7 @@ export interface FileRoutesByFullPath {
   '/student/results/': typeof StudentResultsIndexRoute
   '/trainer/batches/': typeof TrainerBatchesIndexRoute
   '/trainer/notifications/': typeof TrainerNotificationsIndexRoute
+  '/admin/events/$eventId/registrations': typeof AdminEventsEventIdRegistrationsRoute
   '/admin/submodules/$submoduleId/content': typeof AdminSubmodulesSubmoduleIdContentRoute
   '/student/results/$slug/$id': typeof StudentResultsSlugIdRoute
   '/admin/analytics/analytics/': typeof AdminAnalyticsAnalyticsIndexRoute
@@ -620,6 +628,7 @@ export interface FileRoutesByTo {
   '/student/results': typeof StudentResultsIndexRoute
   '/trainer/batches': typeof TrainerBatchesIndexRoute
   '/trainer/notifications': typeof TrainerNotificationsIndexRoute
+  '/admin/events/$eventId/registrations': typeof AdminEventsEventIdRegistrationsRoute
   '/admin/submodules/$submoduleId/content': typeof AdminSubmodulesSubmoduleIdContentRoute
   '/student/results/$slug/$id': typeof StudentResultsSlugIdRoute
   '/admin/analytics/analytics': typeof AdminAnalyticsAnalyticsIndexRoute
@@ -698,6 +707,7 @@ export interface FileRoutesById {
   '/student/results/': typeof StudentResultsIndexRoute
   '/trainer/batches/': typeof TrainerBatchesIndexRoute
   '/trainer/notifications/': typeof TrainerNotificationsIndexRoute
+  '/admin/events/$eventId/registrations': typeof AdminEventsEventIdRegistrationsRoute
   '/admin/submodules/$submoduleId/content': typeof AdminSubmodulesSubmoduleIdContentRoute
   '/student/results/$slug/$id': typeof StudentResultsSlugIdRoute
   '/admin/analytics/analytics/': typeof AdminAnalyticsAnalyticsIndexRoute
@@ -777,6 +787,7 @@ export interface FileRouteTypes {
     | '/student/results/'
     | '/trainer/batches/'
     | '/trainer/notifications/'
+    | '/admin/events/$eventId/registrations'
     | '/admin/submodules/$submoduleId/content'
     | '/student/results/$slug/$id'
     | '/admin/analytics/analytics/'
@@ -848,6 +859,7 @@ export interface FileRouteTypes {
     | '/student/results'
     | '/trainer/batches'
     | '/trainer/notifications'
+    | '/admin/events/$eventId/registrations'
     | '/admin/submodules/$submoduleId/content'
     | '/student/results/$slug/$id'
     | '/admin/analytics/analytics'
@@ -925,6 +937,7 @@ export interface FileRouteTypes {
     | '/student/results/'
     | '/trainer/batches/'
     | '/trainer/notifications/'
+    | '/admin/events/$eventId/registrations'
     | '/admin/submodules/$submoduleId/content'
     | '/student/results/$slug/$id'
     | '/admin/analytics/analytics/'
@@ -1466,6 +1479,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSubmodulesSubmoduleIdContentRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/events/$eventId/registrations': {
+      id: '/admin/events/$eventId/registrations'
+      path: '/events/$eventId/registrations'
+      fullPath: '/admin/events/$eventId/registrations'
+      preLoaderRoute: typeof AdminEventsEventIdRegistrationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
@@ -1552,6 +1572,7 @@ interface AdminRouteChildren {
   AdminEventsIndexRoute: typeof AdminEventsIndexRoute
   AdminSupportIndexRoute: typeof AdminSupportIndexRoute
   AdminUsersIndexRoute: typeof AdminUsersIndexRoute
+  AdminEventsEventIdRegistrationsRoute: typeof AdminEventsEventIdRegistrationsRoute
   AdminSubmodulesSubmoduleIdContentRoute: typeof AdminSubmodulesSubmoduleIdContentRoute
   AdminAnalyticsAnalyticsIndexRoute: typeof AdminAnalyticsAnalyticsIndexRoute
 }
@@ -1588,6 +1609,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminEventsIndexRoute: AdminEventsIndexRoute,
   AdminSupportIndexRoute: AdminSupportIndexRoute,
   AdminUsersIndexRoute: AdminUsersIndexRoute,
+  AdminEventsEventIdRegistrationsRoute: AdminEventsEventIdRegistrationsRoute,
   AdminSubmodulesSubmoduleIdContentRoute:
     AdminSubmodulesSubmoduleIdContentRoute,
   AdminAnalyticsAnalyticsIndexRoute: AdminAnalyticsAnalyticsIndexRoute,
