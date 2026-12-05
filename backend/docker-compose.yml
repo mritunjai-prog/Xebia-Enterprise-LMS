@@ -69,6 +69,8 @@ services:
     build:
       context: .
       dockerfile: user-service/Dockerfile
+    env_file:
+      - .env
     environment:
       SERVER_PORT: 8081
       DB_HOST: postgres
@@ -83,7 +85,8 @@ services:
       LMS_QUICK_ACCESS_ENABLED: ${LMS_QUICK_ACCESS_ENABLED:-true}
       LMS_SUPPORT_EMAIL: ${LMS_SUPPORT_EMAIL:-admin@xebia.com}
       SERVICES_BATCH: http://batch-service:8085
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
     ports:
       - "8081:8081"
     depends_on:

@@ -23,7 +23,7 @@ import java.util.Map;
 public class ChatController {
 
     private static final String GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-    private static final String GROQ_MODEL = "openai/gpt-oss-120b";
+    private static final String DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
     private static final int MAX_MESSAGES = 20;
     private static final int MAX_CONTENT_LENGTH = 800;
     private static final String SYSTEM_PROMPT =
@@ -36,12 +36,15 @@ public class ChatController {
 
     private final JwtTokenService jwtTokenService;
     private final String groqApiKey;
+    private final String groqModel;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public ChatController(JwtTokenService jwtTokenService,
-                          @Value("${groq.api.key:}") String groqApiKey) {
+                          @Value("${groq.api.key:}") String groqApiKey,
+                          @Value("${groq.model:" + DEFAULT_GROQ_MODEL + "}") String groqModel) {
         this.jwtTokenService = jwtTokenService;
         this.groqApiKey = groqApiKey;
+        this.groqModel = (groqModel == null || groqModel.isBlank()) ? DEFAULT_GROQ_MODEL : groqModel;
     }
 
     public record ChatMessage(String role, String content) {}
@@ -93,10 +96,10 @@ public class ChatController {
     private String callGroq(List<Map<String, String>> messages) {
         try {
             Map<String, Object> body = Map.of(
-                    "model", GROQ_MODEL,
+                    "model", groqModel,
                     "messages", messages,
                     "temperature", 0.7,
-                    "max_tokens", 512
+                    "max_tokens", 1024
             );
             String requestBody = objectMapper.writeValueAsString(body);
 
@@ -108,7 +111,7 @@ public class ChatController {
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + groqApiKey)
                     .POST(HttpRequest.BodyPublishers.ofString(requestBody))
-                    .timeout(Duration.ofSeconds(15))
+                    .timeout(Duration.ofSeconds(25))
                     .build();
 
             HttpResponse<String> response = client.send(httpRequest, HttpResponse.BodyHandlers.ofString());

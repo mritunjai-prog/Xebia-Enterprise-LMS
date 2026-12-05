@@ -19,6 +19,7 @@ import {
   Tooltip,
 } from "recharts";
 import { motion } from "framer-motion";
+import { BatchCover } from "../components/ui/BatchCover";
 
 export const StudentDashboard = () => {
   const { currentUser, assessments, submissions, batches, getLeaderboard } = useLMS();
@@ -250,13 +251,19 @@ export const StudentDashboard = () => {
           <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-3">My Batches</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {myBatches.slice(0, 3).map((b) => (
-              <div key={b.id} className="bg-white dark:bg-[#15151f] rounded-2xl border border-gray-200 dark:border-[#2e2e3e] p-3 flex items-center gap-3 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
+              <div
+                key={b.id}
+                onClick={() => navigate({ to: "/student/batches/$batchId", params: { batchId: b.id } })}
+                className="bg-white dark:bg-[#15151f] rounded-2xl border border-gray-200 dark:border-[#2e2e3e] p-3 flex items-center gap-3 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+              >
                 <div className="w-10 h-10 shrink-0 rounded-xl bg-[#6C1D5F]/10 flex items-center justify-center text-[#6C1D5F] text-lg overflow-hidden">
-                  {b.icon && (b.icon.startsWith("data:image") || b.icon.startsWith("http")) ? (
-                    <img src={b.icon} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.display = "none"; e.target.parentElement.innerHTML = "📚"; }} />
-                  ) : (
-                    <span>{b.icon || "📚"}</span>
-                  )}
+                  <BatchCover
+                    icon={b.icon}
+                    alt={b.name}
+                    className="w-full h-full object-cover"
+                    fallbackClassName="w-full h-full flex items-center justify-center"
+                    emojiClassName="text-lg"
+                  />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-gray-900 dark:text-white truncate">{b.name}</p>

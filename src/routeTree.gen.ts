@@ -29,7 +29,6 @@ import { Route as StudentNotificationsRouteImport } from './routes/student/notif
 import { Route as StudentFeedbackRouteImport } from './routes/student/feedback'
 import { Route as StudentEventsRouteImport } from './routes/student/events'
 import { Route as StudentCoursesRouteImport } from './routes/student/courses'
-import { Route as StudentBatchesRouteImport } from './routes/student/batches'
 import { Route as StudentAssessmentsRouteImport } from './routes/student/assessments'
 import { Route as AdminTrainerRouteImport } from './routes/admin/trainer'
 import { Route as AdminOrganiserRouteImport } from './routes/admin/organiser'
@@ -40,6 +39,7 @@ import { Route as AdminAssessmentsRouteImport } from './routes/admin/assessments
 import { Route as TrainerNotificationsIndexRouteImport } from './routes/trainer/notifications/index'
 import { Route as TrainerBatchesIndexRouteImport } from './routes/trainer/batches/index'
 import { Route as StudentResultsIndexRouteImport } from './routes/student/results/index'
+import { Route as StudentBatchesIndexRouteImport } from './routes/student/batches/index'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
 import { Route as AdminSupportIndexRouteImport } from './routes/admin/support/index'
 import { Route as AdminEventsIndexRouteImport } from './routes/admin/events/index'
@@ -54,6 +54,7 @@ import { Route as StudentTakeSlugRouteImport } from './routes/student/take/$slug
 import { Route as StudentTakeCodingSlugRouteImport } from './routes/student/take-coding/$slug'
 import { Route as StudentCourseCourseIdRouteImport } from './routes/student/course/$courseId'
 import { Route as StudentCertificateSubmissionIdRouteImport } from './routes/student/certificate/$submissionId'
+import { Route as StudentBatchesBatchIdRouteImport } from './routes/student/batches/$batchId'
 import { Route as StudentAssessmentAssessmentIdRouteImport } from './routes/student/assessment/$assessmentId'
 import { Route as AdminCurriculumCourseIdRouteImport } from './routes/admin/curriculum/$courseId'
 import { Route as AdminCoursesBuilderRouteImport } from './routes/admin/courses/builder'
@@ -187,11 +188,6 @@ const StudentCoursesRoute = StudentCoursesRouteImport.update({
   path: '/courses',
   getParentRoute: () => StudentRoute,
 } as any)
-const StudentBatchesRoute = StudentBatchesRouteImport.update({
-  id: '/batches',
-  path: '/batches',
-  getParentRoute: () => StudentRoute,
-} as any)
 const StudentAssessmentsRoute = StudentAssessmentsRouteImport.update({
   id: '/assessments',
   path: '/assessments',
@@ -241,6 +237,11 @@ const TrainerBatchesIndexRoute = TrainerBatchesIndexRouteImport.update({
 const StudentResultsIndexRoute = StudentResultsIndexRouteImport.update({
   id: '/results/',
   path: '/results/',
+  getParentRoute: () => StudentRoute,
+} as any)
+const StudentBatchesIndexRoute = StudentBatchesIndexRouteImport.update({
+  id: '/batches/',
+  path: '/batches/',
   getParentRoute: () => StudentRoute,
 } as any)
 const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
@@ -314,6 +315,11 @@ const StudentCertificateSubmissionIdRoute =
     path: '/certificate/$submissionId',
     getParentRoute: () => StudentRoute,
   } as any)
+const StudentBatchesBatchIdRoute = StudentBatchesBatchIdRouteImport.update({
+  id: '/batches/$batchId',
+  path: '/batches/$batchId',
+  getParentRoute: () => StudentRoute,
+} as any)
 const StudentAssessmentAssessmentIdRoute =
   StudentAssessmentAssessmentIdRouteImport.update({
     id: '/assessment/$assessmentId',
@@ -497,7 +503,6 @@ export interface FileRoutesByFullPath {
   '/admin/organiser': typeof AdminOrganiserRoute
   '/admin/trainer': typeof AdminTrainerRoute
   '/student/assessments': typeof StudentAssessmentsRoute
-  '/student/batches': typeof StudentBatchesRoute
   '/student/courses': typeof StudentCoursesRoute
   '/student/events': typeof StudentEventsRoute
   '/student/feedback': typeof StudentFeedbackRoute
@@ -539,6 +544,7 @@ export interface FileRoutesByFullPath {
   '/admin/courses/builder': typeof AdminCoursesBuilderRoute
   '/admin/curriculum/$courseId': typeof AdminCurriculumCourseIdRoute
   '/student/assessment/$assessmentId': typeof StudentAssessmentAssessmentIdRoute
+  '/student/batches/$batchId': typeof StudentBatchesBatchIdRoute
   '/student/certificate/$submissionId': typeof StudentCertificateSubmissionIdRoute
   '/student/course/$courseId': typeof StudentCourseCourseIdRoute
   '/student/take-coding/$slug': typeof StudentTakeCodingSlugRoute
@@ -553,6 +559,7 @@ export interface FileRoutesByFullPath {
   '/admin/events/': typeof AdminEventsIndexRoute
   '/admin/support/': typeof AdminSupportIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/student/batches/': typeof StudentBatchesIndexRoute
   '/student/results/': typeof StudentResultsIndexRoute
   '/trainer/batches/': typeof TrainerBatchesIndexRoute
   '/trainer/notifications/': typeof TrainerNotificationsIndexRoute
@@ -569,7 +576,6 @@ export interface FileRoutesByTo {
   '/admin/organiser': typeof AdminOrganiserRoute
   '/admin/trainer': typeof AdminTrainerRoute
   '/student/assessments': typeof StudentAssessmentsRoute
-  '/student/batches': typeof StudentBatchesRoute
   '/student/courses': typeof StudentCoursesRoute
   '/student/events': typeof StudentEventsRoute
   '/student/feedback': typeof StudentFeedbackRoute
@@ -611,6 +617,7 @@ export interface FileRoutesByTo {
   '/admin/courses/builder': typeof AdminCoursesBuilderRoute
   '/admin/curriculum/$courseId': typeof AdminCurriculumCourseIdRoute
   '/student/assessment/$assessmentId': typeof StudentAssessmentAssessmentIdRoute
+  '/student/batches/$batchId': typeof StudentBatchesBatchIdRoute
   '/student/certificate/$submissionId': typeof StudentCertificateSubmissionIdRoute
   '/student/course/$courseId': typeof StudentCourseCourseIdRoute
   '/student/take-coding/$slug': typeof StudentTakeCodingSlugRoute
@@ -625,6 +632,7 @@ export interface FileRoutesByTo {
   '/admin/events': typeof AdminEventsIndexRoute
   '/admin/support': typeof AdminSupportIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
+  '/student/batches': typeof StudentBatchesIndexRoute
   '/student/results': typeof StudentResultsIndexRoute
   '/trainer/batches': typeof TrainerBatchesIndexRoute
   '/trainer/notifications': typeof TrainerNotificationsIndexRoute
@@ -648,7 +656,6 @@ export interface FileRoutesById {
   '/admin/organiser': typeof AdminOrganiserRoute
   '/admin/trainer': typeof AdminTrainerRoute
   '/student/assessments': typeof StudentAssessmentsRoute
-  '/student/batches': typeof StudentBatchesRoute
   '/student/courses': typeof StudentCoursesRoute
   '/student/events': typeof StudentEventsRoute
   '/student/feedback': typeof StudentFeedbackRoute
@@ -690,6 +697,7 @@ export interface FileRoutesById {
   '/admin/courses/builder': typeof AdminCoursesBuilderRoute
   '/admin/curriculum/$courseId': typeof AdminCurriculumCourseIdRoute
   '/student/assessment/$assessmentId': typeof StudentAssessmentAssessmentIdRoute
+  '/student/batches/$batchId': typeof StudentBatchesBatchIdRoute
   '/student/certificate/$submissionId': typeof StudentCertificateSubmissionIdRoute
   '/student/course/$courseId': typeof StudentCourseCourseIdRoute
   '/student/take-coding/$slug': typeof StudentTakeCodingSlugRoute
@@ -704,6 +712,7 @@ export interface FileRoutesById {
   '/admin/events/': typeof AdminEventsIndexRoute
   '/admin/support/': typeof AdminSupportIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/student/batches/': typeof StudentBatchesIndexRoute
   '/student/results/': typeof StudentResultsIndexRoute
   '/trainer/batches/': typeof TrainerBatchesIndexRoute
   '/trainer/notifications/': typeof TrainerNotificationsIndexRoute
@@ -728,7 +737,6 @@ export interface FileRouteTypes {
     | '/admin/organiser'
     | '/admin/trainer'
     | '/student/assessments'
-    | '/student/batches'
     | '/student/courses'
     | '/student/events'
     | '/student/feedback'
@@ -770,6 +778,7 @@ export interface FileRouteTypes {
     | '/admin/courses/builder'
     | '/admin/curriculum/$courseId'
     | '/student/assessment/$assessmentId'
+    | '/student/batches/$batchId'
     | '/student/certificate/$submissionId'
     | '/student/course/$courseId'
     | '/student/take-coding/$slug'
@@ -784,6 +793,7 @@ export interface FileRouteTypes {
     | '/admin/events/'
     | '/admin/support/'
     | '/admin/users/'
+    | '/student/batches/'
     | '/student/results/'
     | '/trainer/batches/'
     | '/trainer/notifications/'
@@ -800,7 +810,6 @@ export interface FileRouteTypes {
     | '/admin/organiser'
     | '/admin/trainer'
     | '/student/assessments'
-    | '/student/batches'
     | '/student/courses'
     | '/student/events'
     | '/student/feedback'
@@ -842,6 +851,7 @@ export interface FileRouteTypes {
     | '/admin/courses/builder'
     | '/admin/curriculum/$courseId'
     | '/student/assessment/$assessmentId'
+    | '/student/batches/$batchId'
     | '/student/certificate/$submissionId'
     | '/student/course/$courseId'
     | '/student/take-coding/$slug'
@@ -856,6 +866,7 @@ export interface FileRouteTypes {
     | '/admin/events'
     | '/admin/support'
     | '/admin/users'
+    | '/student/batches'
     | '/student/results'
     | '/trainer/batches'
     | '/trainer/notifications'
@@ -878,7 +889,6 @@ export interface FileRouteTypes {
     | '/admin/organiser'
     | '/admin/trainer'
     | '/student/assessments'
-    | '/student/batches'
     | '/student/courses'
     | '/student/events'
     | '/student/feedback'
@@ -920,6 +930,7 @@ export interface FileRouteTypes {
     | '/admin/courses/builder'
     | '/admin/curriculum/$courseId'
     | '/student/assessment/$assessmentId'
+    | '/student/batches/$batchId'
     | '/student/certificate/$submissionId'
     | '/student/course/$courseId'
     | '/student/take-coding/$slug'
@@ -934,6 +945,7 @@ export interface FileRouteTypes {
     | '/admin/events/'
     | '/admin/support/'
     | '/admin/users/'
+    | '/student/batches/'
     | '/student/results/'
     | '/trainer/batches/'
     | '/trainer/notifications/'
@@ -1094,13 +1106,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudentCoursesRouteImport
       parentRoute: typeof StudentRoute
     }
-    '/student/batches': {
-      id: '/student/batches'
-      path: '/batches'
-      fullPath: '/student/batches'
-      preLoaderRoute: typeof StudentBatchesRouteImport
-      parentRoute: typeof StudentRoute
-    }
     '/student/assessments': {
       id: '/student/assessments'
       path: '/assessments'
@@ -1169,6 +1174,13 @@ declare module '@tanstack/react-router' {
       path: '/results'
       fullPath: '/student/results/'
       preLoaderRoute: typeof StudentResultsIndexRouteImport
+      parentRoute: typeof StudentRoute
+    }
+    '/student/batches/': {
+      id: '/student/batches/'
+      path: '/batches'
+      fullPath: '/student/batches/'
+      preLoaderRoute: typeof StudentBatchesIndexRouteImport
       parentRoute: typeof StudentRoute
     }
     '/admin/users/': {
@@ -1267,6 +1279,13 @@ declare module '@tanstack/react-router' {
       path: '/certificate/$submissionId'
       fullPath: '/student/certificate/$submissionId'
       preLoaderRoute: typeof StudentCertificateSubmissionIdRouteImport
+      parentRoute: typeof StudentRoute
+    }
+    '/student/batches/$batchId': {
+      id: '/student/batches/$batchId'
+      path: '/batches/$batchId'
+      fullPath: '/student/batches/$batchId'
+      preLoaderRoute: typeof StudentBatchesBatchIdRouteImport
       parentRoute: typeof StudentRoute
     }
     '/student/assessment/$assessmentId': {
@@ -1619,7 +1638,6 @@ const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface StudentRouteChildren {
   StudentAssessmentsRoute: typeof StudentAssessmentsRoute
-  StudentBatchesRoute: typeof StudentBatchesRoute
   StudentCoursesRoute: typeof StudentCoursesRoute
   StudentEventsRoute: typeof StudentEventsRoute
   StudentFeedbackRoute: typeof StudentFeedbackRoute
@@ -1627,17 +1645,18 @@ interface StudentRouteChildren {
   StudentProfileRoute: typeof StudentProfileRoute
   StudentIndexRoute: typeof StudentIndexRoute
   StudentAssessmentAssessmentIdRoute: typeof StudentAssessmentAssessmentIdRoute
+  StudentBatchesBatchIdRoute: typeof StudentBatchesBatchIdRoute
   StudentCertificateSubmissionIdRoute: typeof StudentCertificateSubmissionIdRoute
   StudentCourseCourseIdRoute: typeof StudentCourseCourseIdRoute
   StudentTakeCodingSlugRoute: typeof StudentTakeCodingSlugRoute
   StudentTakeSlugRoute: typeof StudentTakeSlugRoute
+  StudentBatchesIndexRoute: typeof StudentBatchesIndexRoute
   StudentResultsIndexRoute: typeof StudentResultsIndexRoute
   StudentResultsSlugIdRoute: typeof StudentResultsSlugIdRoute
 }
 
 const StudentRouteChildren: StudentRouteChildren = {
   StudentAssessmentsRoute: StudentAssessmentsRoute,
-  StudentBatchesRoute: StudentBatchesRoute,
   StudentCoursesRoute: StudentCoursesRoute,
   StudentEventsRoute: StudentEventsRoute,
   StudentFeedbackRoute: StudentFeedbackRoute,
@@ -1645,10 +1664,12 @@ const StudentRouteChildren: StudentRouteChildren = {
   StudentProfileRoute: StudentProfileRoute,
   StudentIndexRoute: StudentIndexRoute,
   StudentAssessmentAssessmentIdRoute: StudentAssessmentAssessmentIdRoute,
+  StudentBatchesBatchIdRoute: StudentBatchesBatchIdRoute,
   StudentCertificateSubmissionIdRoute: StudentCertificateSubmissionIdRoute,
   StudentCourseCourseIdRoute: StudentCourseCourseIdRoute,
   StudentTakeCodingSlugRoute: StudentTakeCodingSlugRoute,
   StudentTakeSlugRoute: StudentTakeSlugRoute,
+  StudentBatchesIndexRoute: StudentBatchesIndexRoute,
   StudentResultsIndexRoute: StudentResultsIndexRoute,
   StudentResultsSlugIdRoute: StudentResultsSlugIdRoute,
 }

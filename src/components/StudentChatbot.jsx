@@ -45,10 +45,9 @@ export function StudentChatbot() {
 
     try {
       // Send only the last 20 messages (backend cap).
-      // Truncate assistant messages to 800 chars to satisfy the backend
-      // MAX_CONTENT_LENGTH limit — the full reply is still shown in the UI.
+      // Truncate any message over 800 chars to satisfy MAX_CONTENT_LENGTH.
       const context = nextMessages.slice(-20).map((msg) =>
-        msg.role === "assistant" && msg.content.length > 800
+        msg.content && msg.content.length > 800
           ? { ...msg, content: msg.content.slice(0, 800) }
           : msg
       );
@@ -106,11 +105,10 @@ export function StudentChatbot() {
       {/* Chat window */}
       {isOpen && (
         <div
-          className="fixed bottom-24 right-6 z-50 flex flex-col rounded-2xl overflow-hidden shadow-2xl border border-white/10"
+          className="fixed bottom-24 right-6 z-50 flex flex-col rounded-2xl overflow-hidden shadow-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900"
           style={{
             width: "min(384px, calc(100vw - 24px))",
             height: "520px",
-            background: "var(--bg-surface, #ffffff)",
           }}
         >
           {/* Header */}
@@ -161,15 +159,15 @@ export function StudentChatbot() {
 
                 {/* Bubble */}
                 <div
-                  className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm leading-relaxed ${
+                  className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap ${
                     msg.role === "user"
                       ? "text-white rounded-br-sm"
-                      : "dark:bg-neutral-800 dark:text-white rounded-bl-sm"
+                      : "bg-gray-100 text-gray-800 dark:bg-neutral-800 dark:text-gray-100 rounded-bl-sm"
                   }`}
                   style={
                     msg.role === "user"
                       ? { background: "linear-gradient(135deg, #6C1D5F, #9B2D8F)" }
-                      : { background: "#f3f4f6", color: "#1f2937" }
+                      : undefined
                   }
                 >
                   {msg.content}
@@ -233,10 +231,9 @@ export function StudentChatbot() {
               rows={1}
               maxLength={800}
               disabled={isLoading}
-              className="flex-1 resize-none rounded-xl px-3 py-2 text-sm outline-none border transition-colors disabled:opacity-50"
+              className="flex-1 resize-none rounded-xl px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 outline-none border bg-transparent transition-colors disabled:opacity-50"
               style={{
                 borderColor: "rgba(108,29,95,0.3)",
-                background: "transparent",
                 minHeight: "36px",
                 maxHeight: "100px",
               }}

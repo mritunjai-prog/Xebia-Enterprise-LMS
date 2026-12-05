@@ -40,6 +40,7 @@ dist-ssr
 
 
 # Custom local exclusions
+lms_database_backup.sql
 .vercel/
 tatus
 payload.json

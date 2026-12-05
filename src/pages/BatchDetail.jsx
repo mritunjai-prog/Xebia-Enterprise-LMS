@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "@tanstack/react-router";
 import { useLMS } from "../context/LMSContext";
 import { UserService } from "../services/api";
+import { compressImageToDataUrl } from "@/components/ui/BatchCover";
 import { toast } from "../components/Toast";
 import {
   ArrowLeft,
@@ -215,16 +216,19 @@ export const BatchDetail = () => {
     return batchIconEmoji;
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    if (file.size > 100 * 1024) {
-      toast.add("Image must be less than 100KB to save in local storage.", "error");
+    if (file.size > 10 * 1024 * 1024) {
+      toast.add("Image must be less than 10MB.", "error");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (event) => setBatchIconUpload(event.target.result);
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      setBatchIconUpload(compressed);
+    } catch (err) {
+      toast.add(err?.message || "Could not process image.", "error");
+    }
   };
 
   const renderIconSelector = () => (
@@ -327,7 +331,7 @@ export const BatchDetail = () => {
     setIsEditModalOpen(true);
   };
 
-  const handleSaveEdit = (e) => {
+  const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editName.trim() || !editCourse.trim()) {
       toast.add("Please enter all required fields", "warning");
@@ -343,20 +347,24 @@ export const BatchDetail = () => {
     }
 
     const finalIcon = getFinalIcon();
-    editBatch(
-      batch.id,
-      editName.trim(),
-      editCourse.trim(),
-      batch.students || [],
-      finalIcon,
-      editStatus,
-    );
-    toast.add("Batch updated successfully!", "success");
-    setIsEditModalOpen(false);
+    try {
+      await editBatch(
+        batch.id,
+        editName.trim(),
+        editCourse.trim(),
+        batch.students || [],
+        finalIcon,
+        editStatus,
+      );
+      toast.add("Batch updated successfully!", "success");
+      setIsEditModalOpen(false);
 
-    // If name changed, we need to navigate to the new URL to avoid "Batch Not Found"
-    if (editName.trim() !== batch.name) {
-      navigate(`/trainer/batches/${encodeURIComponent(editName.trim())}`);
+      // If name changed, we need to navigate to the new URL to avoid "Batch Not Found"
+      if (editName.trim() !== batch.name) {
+        navigate(`/trainer/batches/${encodeURIComponent(editName.trim())}`);
+      }
+    } catch (err) {
+      toast.add(err?.message || "Failed to save batch changes to server.", "error");
     }
   };
 

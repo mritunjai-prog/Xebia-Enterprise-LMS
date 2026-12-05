@@ -426,12 +426,18 @@ export const LMSProvider = ({ children }) => {
       }),
     );
 
-    // Persist to backend so it survives page refresh
+    // Persist to backend so it survives page refresh and shows across portals
     try {
-      await BatchService.updateBatch(id, updatedBatch);
+      const saved = await BatchService.updateBatch(id, updatedBatch);
+      if (saved && saved.id) {
+        setBatches((prev) => prev.map((b) => (b.id === saved.id ? saved : b)));
+      }
       setDataVersion((v) => v + 1);
+      return saved;
     } catch (err) {
       console.error("Failed to persist batch update to backend:", err);
+      setDataVersion((v) => v + 1);
+      throw err;
     }
   };
 

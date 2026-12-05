@@ -3,6 +3,7 @@ import { useLMS } from "../context/LMSContext";
 import { toast } from "../components/Toast";
 import { CourseService, AllocationService, UserService } from "../services/api";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { compressImageToDataUrl } from "@/components/ui/BatchCover";
 import {
   Plus,
   Edit,
@@ -188,7 +189,7 @@ export const BatchManagement = () => {
     return result;
   }, [batches, searchQuery, statusFilter, courseFilter, sortBy]);
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
@@ -198,11 +199,12 @@ export const BatchManagement = () => {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setBatchIconUpload(event.target.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      setBatchIconUpload(compressed);
+    } catch (err) {
+      toast.add(err?.message || "Could not process image.", "error");
+    }
   };
 
   const getFinalIcon = () => {
@@ -276,7 +278,7 @@ export const BatchManagement = () => {
     setIsEditModalOpen(true);
   };
 
-  const handleEditSubmit = (e) => {
+  const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!selectedBatch) return;
     if (!batchName.trim()) {
@@ -285,13 +287,20 @@ export const BatchManagement = () => {
     }
 
     const finalIcon = getFinalIcon();
-    editBatch(selectedBatch.id, batchName.trim(), selectedBatch.course,
-      enrolledStudentIds,
-      finalIcon,
-      batchStatus,
-    );
-    toast.add(`Batch "${batchName}" updated successfully!`, "success");
-    setIsEditModalOpen(false);
+    try {
+      await editBatch(
+        selectedBatch.id,
+        batchName.trim(),
+        selectedBatch.course,
+        enrolledStudentIds,
+        finalIcon,
+        batchStatus,
+      );
+      toast.add(`Batch "${batchName}" updated successfully!`, "success");
+      setIsEditModalOpen(false);
+    } catch (err) {
+      toast.add(err?.message || "Failed to save batch changes to server.", "error");
+    }
   };
 
   const handleDeleteClick = (e, batchId, name) => {
