@@ -40,6 +40,8 @@ dist-ssr
 
 
 # Custom local exclusions
+.vercel/
+tatus
 payload.json
 temp_courses.json
 test.json
