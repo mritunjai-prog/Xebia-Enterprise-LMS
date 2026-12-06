@@ -29,6 +29,12 @@ public class TeamClient {
         }
     }
 
+    public record StudentCourseAccess(List<String> courseIds, List<String> courseTitles) {
+        public static StudentCourseAccess empty() {
+            return new StudentCourseAccess(List.of(), List.of());
+        }
+    }
+
     private final String batchServiceUrl;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
@@ -74,6 +80,27 @@ public class TeamClient {
         }
     }
 
+    /** Course ids & fallback titles assigned to the student's batches (fails closed). */
+    public StudentCourseAccess studentCourseAccess(String studentId) {
+        try {
+            HttpRequest.Builder builder = HttpRequest.newBuilder()
+                    .uri(URI.create(batchServiceUrl + "/api/v1/batches/student/" + studentId + "/courses"))
+                    .GET().timeout(Duration.ofSeconds(5));
+            verifiedContextHeaders().forEach(builder::setHeader);
+            HttpResponse<String> res = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() != 200) {
+                return StudentCourseAccess.empty();
+            }
+            JsonNode root = objectMapper.readTree(res.body());
+            return new StudentCourseAccess(
+                    textList(root.path("courseIds")),
+                    textList(root.path("courseTitles"))
+            );
+        } catch (Exception ex) {
+            return StudentCourseAccess.empty();
+        }
+    }
+
     /**
      * Relays the CURRENT verified caller context to batch-service using the
      * gateway-verified header contract (X-Gateway-Verified: true). Safe
@@ -90,6 +117,12 @@ public class TeamClient {
         String role = TenantContext.role();
         if (role != null) {
             headers.put("X-User-Role", role);
+        }
+        List<String> roles = TenantContext.roles();
+        if (roles != null && !roles.isEmpty()) {
+            headers.put("X-Roles", String.join(",", roles));
+        } else if (role != null && !role.isBlank()) {
+            headers.put("X-Roles", role);
         }
         String email = TenantContext.email();
         if (email != null) {

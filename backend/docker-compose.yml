@@ -57,6 +57,7 @@ services:
       DB_USERNAME: lms
       DB_PASSWORD: lms
       REDIS_HOST: redis
+      SERVICES_BATCH: http://batch-service:8085
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
       JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
     ports:

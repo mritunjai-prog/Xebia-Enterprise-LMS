@@ -108,6 +108,19 @@ public class BatchController {
         return batchService.studentBatchIds(studentId);
     }
 
+    /** Internal endpoint: course ids (and fallback titles) assigned to a student's batches. */
+    @GetMapping("/student/{studentId}/courses")
+    public Map<String, Object> studentCourseAccess(@PathVariable String studentId) {
+        String callerId = TenantContext.callerId();
+        if (callerId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        if (!callerId.equals(studentId) && !guard.isAdmin() && !guard.hasRole("TEACHER")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not allowed to view this enrollment");
+        }
+        return batchService.studentCourseAccess(studentId);
+    }
+
     private void requireManageable(String id) {
         guard.requireTeacherOrAdmin();
         Batch batch = batchService.getBatchById(id).orElse(null);

@@ -1,6 +1,7 @@
 package com.xebia.lms.course.service;
 
 import com.xebia.lms.common.security.PermissionGuard;
+import com.xebia.lms.common.security.TeamClient;
 import com.xebia.lms.common.security.TenantContext;
 import com.xebia.lms.course.dto.ContentItemRequest;
 import com.xebia.lms.course.dto.CourseRequest;
@@ -17,8 +18,10 @@ import com.xebia.lms.course.repository.CourseRepository;
 import com.xebia.lms.course.repository.SubModuleRepository;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class CourseService {
@@ -28,11 +31,44 @@ public class CourseService {
     private final ContentItemRepository contentItems;
 
     private final PermissionGuard guard;
-    public CourseService(CourseRepository courses, CourseModuleRepository modules, SubModuleRepository subModules, ContentItemRepository contentItems, PermissionGuard guard) {
-        this.courses = courses; this.modules = modules; this.subModules = subModules; this.contentItems = contentItems; this.guard = guard;
+    private final TeamClient teamClient;
+
+    public CourseService(CourseRepository courses, CourseModuleRepository modules, SubModuleRepository subModules, ContentItemRepository contentItems, PermissionGuard guard, TeamClient teamClient) {
+        this.courses = courses; this.modules = modules; this.subModules = subModules; this.contentItems = contentItems; this.guard = guard; this.teamClient = teamClient;
     }
 
-    public List<Course> list() { guard.requireTenant(); return courses.findByTenantId(TenantContext.tenantId()); }
+    public List<Course> list() {
+        guard.requireAuthenticated();
+        guard.requireTenant();
+        List<Course> tenantCourses = courses.findByTenantId(TenantContext.tenantId());
+        if (!isStudentOnlyCaller()) {
+            return tenantCourses;
+        }
+        TeamClient.StudentCourseAccess access = teamClient.studentCourseAccess(guard.callerId());
+        return tenantCourses.stream()
+                .filter(course -> isCourseAccessibleToStudent(course, access))
+                .toList();
+    }
+
+    public boolean isStudentOnlyCaller() {
+        return !guard.isAdmin() && !guard.hasRole("TEACHER");
+    }
+
+    public boolean isCourseAccessibleToStudent(Course course, TeamClient.StudentCourseAccess access) {
+        if (course == null || !course.isPublished() || access == null) {
+            return false;
+        }
+        if (course.getId() != null && access.courseIds().contains(course.getId().toString())) {
+            return true;
+        }
+        String title = course.getTitle();
+        if (title != null && !title.isBlank()) {
+            String normalized = title.trim();
+            return access.courseTitles().stream()
+                    .anyMatch(t -> t != null && t.trim().equalsIgnoreCase(normalized));
+        }
+        return false;
+    }
 
     @Transactional
     public Course create(CourseRequest request) {
@@ -254,9 +290,17 @@ public class CourseService {
     }
 
     public com.xebia.lms.course.dto.CourseHierarchyDto getHierarchy(UUID courseId) {
+        guard.requireAuthenticated();
         guard.requireTenant();
         Course course = courses.findById(courseId)
-            .orElseThrow(() -> new RuntimeException("Course not found"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Course not found"));
+
+        if (isStudentOnlyCaller()) {
+            TeamClient.StudentCourseAccess access = teamClient.studentCourseAccess(guard.callerId());
+            if (!isCourseAccessibleToStudent(course, access)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have access to this course");
+            }
+        }
         
         List<CourseModule> courseModules = modules.findByCourseIdOrderByPositionAsc(courseId);
         List<com.xebia.lms.course.dto.CourseHierarchyDto.ModuleDto> moduleDtos = courseModules.stream().map(module -> {

@@ -178,4 +178,40 @@ public class BatchService {
         }
         return out;
     }
+
+    /**
+     * Course ids (plus fallback titles when courseId is unset) assigned to any
+     * batch the student belongs to, including active TrainerAllocations.
+     */
+    public java.util.Map<String, Object> studentCourseAccess(String studentId) {
+        Set<String> batchIds = new LinkedHashSet<>();
+        Set<String> courseIds = new LinkedHashSet<>();
+        Set<String> courseTitles = new LinkedHashSet<>();
+
+        for (Batch batch : batchRepository.findAll()) {
+            if (batch.getStudents() != null && batch.getStudents().contains(studentId)) {
+                batchIds.add(batch.getId());
+                if (batch.getCourseId() != null && !batch.getCourseId().isBlank()) {
+                    courseIds.add(batch.getCourseId().trim());
+                } else if (batch.getCourse() != null && !batch.getCourse().isBlank()) {
+                    courseTitles.add(batch.getCourse().trim());
+                }
+            }
+        }
+
+        if (!batchIds.isEmpty()) {
+            for (TrainerAllocation allocation : allocationRepository.findByStatus("active")) {
+                if (batchIds.contains(allocation.getBatchId())
+                        && allocation.getCourseId() != null
+                        && !allocation.getCourseId().isBlank()) {
+                    courseIds.add(allocation.getCourseId().trim());
+                }
+            }
+        }
+
+        return java.util.Map.of(
+                "courseIds", List.copyOf(courseIds),
+                "courseTitles", List.copyOf(courseTitles)
+        );
+    }
 }
