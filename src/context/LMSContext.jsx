@@ -17,6 +17,7 @@ import {
   DEFAULT_CODING_SUBMISSIONS,
   DEFAULT_CODING_LEADERBOARD,
   DEFAULT_NOTIFICATIONS,
+  ensureSeedVersion,
 } from "../lib/mock-data/seed-data";
 
 const LMSContext = createContext(undefined);
@@ -32,9 +33,11 @@ export const LMSProvider = ({ children }) => {
   const [codingSubmissions, setCodingSubmissions] = useState([]);
   const [codingLeaderboard, setCodingLeaderboard] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [hydrated, setHydrated] = useState(false);
 
   // Hydrate from localStorage after mount or initialize with default seed data
   useEffect(() => {
+    ensureSeedVersion();
     const load = (key, fallback = []) => {
       try {
         const raw = localStorage.getItem(key);
@@ -62,12 +65,30 @@ export const LMSProvider = ({ children }) => {
     setNotifications(initialNotifs);
 
     try {
+      const savedSession = localStorage.getItem("session");
+      if (savedSession) {
+        setCurrentUser(JSON.parse(savedSession));
+      }
+      const savedTheme = localStorage.getItem("lms_theme");
+      if (savedTheme === "dark" || savedTheme === "light") {
+        setTheme(savedTheme);
+      } else {
+        const savedSettings = localStorage.getItem("settings");
+        if (savedSettings) {
+          const parsed = JSON.parse(savedSettings);
+          if (parsed?.theme) setTheme(parsed.theme);
+        }
+      }
+    } catch { /* ignore invalid JSON */ }
+
+    try {
       if (!localStorage.getItem("lms_teachers")) localStorage.setItem("lms_teachers", JSON.stringify(initialTeachers));
       if (!localStorage.getItem("lms_batches")) localStorage.setItem("lms_batches", JSON.stringify(initialBatches));
       if (!localStorage.getItem("lms_students")) localStorage.setItem("lms_students", JSON.stringify(initialStudents));
       if (!localStorage.getItem("lms_assessments")) localStorage.setItem("lms_assessments", JSON.stringify(initialAssessments));
       if (!localStorage.getItem("lms_submissions")) localStorage.setItem("lms_submissions", JSON.stringify(initialSubmissions));
     } catch (e) { /* quota exceeded is fine */ }
+    setHydrated(true);
   }, []);
 
   useEffect(() => {
@@ -120,29 +141,21 @@ export const LMSProvider = ({ children }) => {
     fetchBackendData();
   }, []);
 
-  const [currentUser, setCurrentUser] = useState(() => {
-    const data = typeof window !== "undefined" ? localStorage.getItem("session") : null;
-    return data ? JSON.parse(data) : null;
-  });
-
-  const [theme, setTheme] = useState(() => {
-    const data = typeof window !== "undefined" ? localStorage.getItem("settings") : null;
-    if (data) {
-      const parsed = JSON.parse(data);
-      if (parsed.theme) return parsed.theme;
-    }
-    return "light";
-  });
+  // Initialize matching SSR; hydrate session & theme in useEffect after mount to prevent hydration mismatches
+  const [currentUser, setCurrentUser] = useState(null);
+  const [theme, setTheme] = useState("light");
 
   // Write updates to LocalStorage when states change
   useEffect(() => {
+    if (!hydrated) return;
     if (currentUser) {
       localStorage.setItem("session", JSON.stringify(currentUser));
     }
-  }, [currentUser]);
+  }, [currentUser, hydrated]);
 
   useEffect(() => {
-    localStorage.setItem("teachers", JSON.stringify(teachers));
+    if (!hydrated) return;
+    localStorage.setItem("lms_teachers", JSON.stringify(teachers));
 
     // Sync currentUser if they are a teacher
     if (currentUser?.role === "teacher") {
@@ -151,14 +164,16 @@ export const LMSProvider = ({ children }) => {
         setCurrentUser(updated);
       }
     }
-  }, [teachers]);
+  }, [teachers, hydrated]);
 
   useEffect(() => {
-    localStorage.setItem("batches", JSON.stringify(batches));
-  }, [batches]);
+    if (!hydrated) return;
+    localStorage.setItem("lms_batches", JSON.stringify(batches));
+  }, [batches, hydrated]);
 
   useEffect(() => {
-    localStorage.setItem("students", JSON.stringify(students));
+    if (!hydrated) return;
+    localStorage.setItem("lms_students", JSON.stringify(students));
 
     // Sync currentUser if they are a student
     if (currentUser?.role === "student") {
@@ -167,10 +182,11 @@ export const LMSProvider = ({ children }) => {
         setCurrentUser(updated);
       }
     }
-  }, [students]);
+  }, [students, hydrated]);
 
   useEffect(() => {
-    localStorage.setItem("assessments", JSON.stringify(assessments));
+    if (!hydrated) return;
+    localStorage.setItem("lms_assessments", JSON.stringify(assessments));
 
     // Synchronize codingAssessments, codingProblems, codingTemplates, codingTestCases
     const codAs = assessments.filter((a) => a.type === "coding");
@@ -199,13 +215,15 @@ export const LMSProvider = ({ children }) => {
     localStorage.setItem("codingProblems", JSON.stringify(problems));
     localStorage.setItem("codingTemplates", JSON.stringify(templates));
     localStorage.setItem("codingTestCases", JSON.stringify(testCases));
-  }, [assessments]);
+  }, [assessments, hydrated]);
 
   useEffect(() => {
-    localStorage.setItem("submissions", JSON.stringify(submissions));
-  }, [submissions]);
+    if (!hydrated) return;
+    localStorage.setItem("lms_submissions", JSON.stringify(submissions));
+  }, [submissions, hydrated]);
 
   useEffect(() => {
+    if (!hydrated) return;
     localStorage.setItem("codingSubmissions", JSON.stringify(codingSubmissions));
 
     // Sync codingResults
@@ -232,31 +250,36 @@ export const LMSProvider = ({ children }) => {
   }, [codingSubmissions]);
 
   useEffect(() => {
+    if (!hydrated) return;
     localStorage.setItem("codingLeaderboard", JSON.stringify(codingLeaderboard));
-  }, [codingLeaderboard]);
+  }, [codingLeaderboard, hydrated]);
 
   useEffect(() => {
+    if (!hydrated) return;
     localStorage.setItem("notifications", JSON.stringify(notifications));
-  }, [notifications]);
+  }, [notifications, hydrated]);
 
   useEffect(() => {
+    if (!hydrated) return;
     if (currentUser) {
       localStorage.setItem("session", JSON.stringify(currentUser));
     } else {
       localStorage.removeItem("session");
     }
-  }, [currentUser]);
+  }, [currentUser, hydrated]);
 
   // Apply theme class to document
   useEffect(() => {
+    if (!hydrated) return;
     const html = document.documentElement;
     if (theme === "dark") {
       html.classList.add("dark");
     } else {
       html.classList.remove("dark");
     }
+    localStorage.setItem("lms_theme", theme);
     localStorage.setItem("settings", JSON.stringify({ theme }));
-  }, [theme]);
+  }, [theme, hydrated]);
 
   // Helpers
   const addNotification = (title, message, type, recipientId) => {
@@ -685,7 +708,8 @@ export const LMSProvider = ({ children }) => {
       );
     isEvaluated = !needsManualGrading;
 
-    const percentage = asObj.marks > 0 ? Math.round((score / asObj.marks) * 100) : 0;
+    const totalMarks = asObj.marks || asObj.totalMarks || 100;
+    const percentage = totalMarks > 0 ? Math.round((score / totalMarks) * 100) : 0;
     const startedTime = sub.startedAt ? new Date(sub.startedAt).getTime() : Date.now();
     const timeTakenSecs = Math.max(1, Math.round((Date.now() - startedTime) / 1000));
 
@@ -775,7 +799,8 @@ export const LMSProvider = ({ children }) => {
 
           // Sum total manual + auto scores
           const totalScore = updatedAnswers.reduce((sum, ans) => sum + (ans.marksAwarded || 0), 0);
-          const percentage = asObj.marks > 0 ? Math.round((totalScore / asObj.marks) * 100) : 0;
+          const totalMarks = asObj.marks || asObj.totalMarks || 100;
+          const percentage = totalMarks > 0 ? Math.round((totalScore / totalMarks) * 100) : 0;
 
           finalStudentId = sub.studentId;
           finalPercentage = percentage;
@@ -949,6 +974,7 @@ export const LMSProvider = ({ children }) => {
         notifications,
         setNotifications,
         currentUser,
+        hydrated,
         theme,
         login,
         logout,

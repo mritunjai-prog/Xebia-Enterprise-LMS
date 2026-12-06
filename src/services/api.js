@@ -10,12 +10,40 @@ import {
   DEFAULT_SUBMISSIONS,
   DEFAULT_EVENTS,
   DEFAULT_ALLOCATIONS,
+  ensureSeedVersion,
 } from "@/lib/mock-data/seed-data";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080/api";
 
+// Fast offline circuit breaker persisted briefly in sessionStorage so full reloads stay fast when offline
+let backendOfflineUntil = 0;
+
+function isBackendCachedOffline() {
+  if (Date.now() < backendOfflineUntil) return true;
+  if (typeof window !== "undefined") {
+    try {
+      const ts = Number(sessionStorage.getItem("lms_backend_offline_until") || "0");
+      if (ts > Date.now()) {
+        backendOfflineUntil = ts;
+        return true;
+      }
+    } catch { /* ignore */ }
+  }
+  return false;
+}
+
+function markBackendOffline() {
+  backendOfflineUntil = Date.now() + 15000;
+  if (typeof window !== "undefined") {
+    try {
+      sessionStorage.setItem("lms_backend_offline_until", String(backendOfflineUntil));
+    } catch { /* ignore */ }
+  }
+}
+
 function getLocal(key, fallback = []) {
   if (typeof window === "undefined") return fallback;
+  ensureSeedVersion();
   try {
     const raw = localStorage.getItem(key);
     if (!raw) {
@@ -42,6 +70,10 @@ function setLocal(key, data) {
  * Standard fetch wrapper that automatically handles JSON and error states
  */
 async function fetchApi(endpoint, options = {}) {
+  if (isBackendCachedOffline()) {
+    throw new Error("Backend offline (cached fallback active)");
+  }
+
   const headers = {
     "Content-Type": "application/json",
     "X-Tenant-Id": "123e4567-e89b-12d3-a456-426614174000",
@@ -49,10 +81,21 @@ async function fetchApi(endpoint, options = {}) {
     ...options.headers,
   };
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  let response;
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 2000);
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+      signal: options.signal || controller.signal,
+    });
+    clearTimeout(timeoutId);
+  } catch (networkErr) {
+    // Network error / connection refused / timeout -> skip probing for 15s
+    markBackendOffline();
+    throw networkErr;
+  }
 
   if (!response.ok) {
     let errorMsg = "An error occurred while fetching data";
@@ -870,9 +913,36 @@ export const AllocationService = {
 };
 
 export const AdminAssessmentService = {
-  getDashboard: () => fetchApi("/v1/assessments/dashboard").catch(() => ({ totalAssessments: 3, publishedAssessments: 3 })),
-  getAnalytics: () => fetchApi("/v1/assessments/analytics").catch(() => ({ avgScore: 88, passRate: 94 })),
-  getAssessmentDetails: (id) => fetchApi(`/v1/assessments/${id}/details`).catch(() => null),
+  getDashboard: () =>
+    fetchApi("/v1/assessments/dashboard").catch(() => {
+      const list = getLocal("lms_assessments", DEFAULT_ASSESSMENTS);
+      const published = list.filter((a) => a.status === "published").length;
+      return {
+        totalAssessments: list.length,
+        publishedAssessments: published,
+        draftAssessments: list.filter((a) => a.status === "draft").length,
+      };
+    }),
+  getAnalytics: () =>
+    fetchApi("/v1/assessments/analytics").catch(() => {
+      const subs = getLocal("lms_submissions", DEFAULT_SUBMISSIONS).filter(
+        (s) => s.status === "submitted" && s.isEvaluated,
+      );
+      const avgScore =
+        subs.length > 0
+          ? Math.round(subs.reduce((sum, s) => sum + (s.percentage || 0), 0) / subs.length)
+          : 88;
+      const passRate =
+        subs.length > 0
+          ? Math.round((subs.filter((s) => (s.percentage || 0) >= 60).length / subs.length) * 100)
+          : 94;
+      return { avgScore, passRate };
+    }),
+  getAssessmentDetails: (id) =>
+    fetchApi(`/v1/assessments/${id}/details`).catch(() => {
+      const list = getLocal("lms_assessments", DEFAULT_ASSESSMENTS);
+      return list.find((a) => String(a.id) === String(id)) || null;
+    }),
   getStudentReport: (id) => fetchApi(`/v1/assessments/${id}/report`).catch(() => null),
   getTrainerPerformance: () => fetchApi("/v1/assessments/trainer-performance").catch(() => []),
   getBatchPerformance: () => fetchApi("/v1/assessments/batch-performance").catch(() => []),
@@ -900,7 +970,12 @@ export const EventService = {
     }
   },
   createEvent: async (data) => {
-    const newEvent = { ...data, id: `event-${Date.now()}`, status: "published" };
+    const newEvent = {
+      ...data,
+      id: `event-${Date.now()}`,
+      status: data.status || "upcoming",
+      registrationCount: 0,
+    };
     try {
       return await fetchApi("/v1/events", { method: "POST", body: JSON.stringify(data) });
     } catch {
@@ -928,9 +1003,61 @@ export const EventService = {
       return true;
     }
   },
-  registerForEvent: (eventId) => fetchApi(`/v1/events/${eventId}/register`, { method: "POST" }).catch(() => ({ success: true })),
-  cancelRegistration: (eventId) => fetchApi(`/v1/events/${eventId}/register`, { method: "DELETE" }).catch(() => ({ success: true })),
-  getRegistrationStatus: (eventId) => fetchApi(`/v1/events/${eventId}/registration-status`).catch(() => ({ registered: false })),
+  registerForEvent: async (eventId) => {
+    try {
+      return await fetchApi(`/v1/events/${eventId}/register`, { method: "POST" });
+    } catch {
+      const regs = getLocal("lms_event_registrations", []);
+      const existing = regs.find((r) => String(r.eventId) === String(eventId));
+      const updatedRegs = existing
+        ? regs.map((r) => (String(r.eventId) === String(eventId) ? { ...r, status: "confirmed" } : r))
+        : [...regs, { id: `reg-${Date.now()}`, eventId, status: "confirmed", registeredAt: new Date().toISOString() }];
+      setLocal("lms_event_registrations", updatedRegs);
+
+      const events = getLocal("lms_events", DEFAULT_EVENTS).map((e) =>
+        String(e.id) === String(eventId)
+          ? { ...e, registrationCount: (e.registrationCount || 0) + (existing?.status === "confirmed" ? 0 : 1) }
+          : e,
+      );
+      setLocal("lms_events", events);
+      return { success: true };
+    }
+  },
+  cancelRegistration: async (eventId) => {
+    try {
+      return await fetchApi(`/v1/events/${eventId}/register`, { method: "DELETE" });
+    } catch {
+      const regs = getLocal("lms_event_registrations", []);
+      const wasConfirmed = regs.some((r) => String(r.eventId) === String(eventId) && r.status === "confirmed");
+      setLocal(
+        "lms_event_registrations",
+        regs.filter((r) => String(r.eventId) !== String(eventId)),
+      );
+      if (wasConfirmed) {
+        const events = getLocal("lms_events", DEFAULT_EVENTS).map((e) =>
+          String(e.id) === String(eventId)
+            ? { ...e, registrationCount: Math.max(0, (e.registrationCount || 1) - 1) }
+            : e,
+        );
+        setLocal("lms_events", events);
+      }
+      return { success: true };
+    }
+  },
+  getRegistrationStatus: async (eventId) => {
+    try {
+      return await fetchApi(`/v1/events/${eventId}/registration-status`);
+    } catch {
+      const regs = getLocal("lms_event_registrations", []);
+      return { registered: regs.some((r) => String(r.eventId) === String(eventId) && r.status === "confirmed") };
+    }
+  },
   getEventRegistrants: (eventId) => fetchApi(`/v1/events/${eventId}/registrations`).catch(() => []),
-  getMyRegistrations: () => fetchApi("/v1/events/registrations/my").catch(() => []),
+  getMyRegistrations: async () => {
+    try {
+      return await fetchApi("/v1/events/registrations/my");
+    } catch {
+      return getLocal("lms_event_registrations", []);
+    }
+  },
 };

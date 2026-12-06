@@ -44,7 +44,7 @@ export const EnterpriseBuilderLayout = ({ onBack, initialAssessment }) => {
     type: initialAssessment?.type || "",
     difficulty: initialAssessment?.difficulty || "Easy",
     duration: initialAssessment?.duration ? parseInt(initialAssessment.duration) : "",
-    marks: initialAssessment?.marks || "",
+    marks: initialAssessment?.marks || initialAssessment?.totalMarks || "",
     startDate: initialAssessment?.startDate || "",
     startTime: initialAssessment?.startTime || "",
     endDate: initialAssessment?.endDate || "",
@@ -172,7 +172,7 @@ export const EnterpriseBuilderLayout = ({ onBack, initialAssessment }) => {
 
       <footer className="h-12 bg-white dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between lg:justify-end px-4 lg:px-6 shrink-0 z-20">
         <button
-          onClick={() => setShowConfigMobile(true)}
+          onClick={() => setActiveTab(activeTab === "details" ? "questions" : "details")}
           className="lg:hidden px-4 py-2 text-sm font-bold text-neutral-700 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 rounded-xl flex items-center gap-2 transition-colors"
         >
           <Settings className="w-4 h-4" /> Config

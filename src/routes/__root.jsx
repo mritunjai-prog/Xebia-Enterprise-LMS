@@ -179,7 +179,7 @@ function RootShell({ children }) {
   `;
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: criticalCss }} />
         <HeadContent />

@@ -106,7 +106,7 @@ const portalTitles = {
 
 export function UnifiedSidebar({ isMobileOpen, setIsMobileOpen, portalType = "student" }) {
   const { isSidebarCollapsed, adminProfile, setActiveSidebarItem, setBreadcrumbs } = useAppStore();
-  const { currentUser } = useLMS();
+  const { currentUser, logout } = useLMS();
   const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
   const [isBatchMgmtOpen, setIsBatchMgmtOpen] = useState(true);
   const [isAssessmentMgmtOpen, setIsAssessmentMgmtOpen] = useState(true);
@@ -350,10 +350,12 @@ export function UnifiedSidebar({ isMobileOpen, setIsMobileOpen, portalType = "st
         </div>
         <button
           onClick={() => {
+            logout();
             localStorage.removeItem("lms_token");
+            localStorage.removeItem("session");
             window.location.href = "/";
           }}
-          className="sidebar-user w-full text-left mt-1 border-none bg-transparent"
+          className="sidebar-user w-full text-left mt-1 border-none bg-transparent cursor-pointer"
         >
           <div className="user-avatar" style={{ background: "transparent", color: "inherit" }}>
             <LogOut className="w-[18px] h-[18px] opacity-60 text-destructive" />

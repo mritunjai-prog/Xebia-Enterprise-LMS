@@ -15,7 +15,7 @@ export const useAppStore = create((set, get) => ({
   },
 
   adminProfile: {
-    name: "Admin User",
+    name: "Alex Mercer",
     email: "admin@xebia.com",
     role: "System Administrator",
     image: null,

@@ -60,9 +60,15 @@ export const TakeCoding = () => {
 
   // Active submission / state
   const [submission, setSubmission] = useState(null);
-  const [problems, setProblems] = useState(assessment.questions || []);
+  const [problems, setProblems] = useState(assessment?.questions || []);
   const [currentProblemIdx, setCurrentProblemIdx] = useState(0);
   const currentProblem = problems[currentProblemIdx];
+
+  useEffect(() => {
+    if (assessment?.questions && problems.length === 0) {
+      setProblems(assessment.questions);
+    }
+  }, [assessment?.questions]);
 
 
 
@@ -85,7 +91,7 @@ export const TakeCoding = () => {
   const [debugOutput, setDebugOutput] = useState("");
 
   // General assessment timer (in seconds)
-  const [secondsLeft, setSecondsLeft] = useState((Number(assessment.duration) || 60) * 60);
+  const [secondsLeft, setSecondsLeft] = useState((Number(assessment?.duration) || 60) * 60);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [sidebarTab, setSidebarTab] = useState("problem");
@@ -136,11 +142,11 @@ export const TakeCoding = () => {
     // Calc remaining seconds left
     if (attempt.startedAt) {
       const elapsedSecs = Math.floor((Date.now() - new Date(attempt.startedAt).getTime()) / 1000);
-      const totalSecs = (Number(assessment.duration) || 60) * 60;
+      const totalSecs = (Number(assessment?.duration) || 60) * 60;
       const remaining = Math.max(0, totalSecs - elapsedSecs);
       setSecondsLeft(remaining);
     }
-  }, [assessment.id, currentUser.id, startAssessment, assessment.duration]);
+  }, [assessment?.id, currentUser?.id, startAssessment, assessment?.duration]);
 
   const isSubmittedRef = useRef(false);
   const codingSubmissionsRef = useRef(codingSubmissions);
@@ -162,7 +168,7 @@ export const TakeCoding = () => {
     return () => {
       window.removeEventListener("beforeunload", handleBeforeUnload);
       // If component unmounts and we haven't submitted yet, force submit
-      if (!isSubmittedRef.current && submission) {
+      if (!isSubmittedRef.current && submission && assessment && currentUser) {
         isSubmittedRef.current = true;
         // Call finalize logic without navigating since we're already unmounting
         const studentSubs = codingSubmissionsRef.current.filter(
@@ -187,7 +193,7 @@ export const TakeCoding = () => {
         submitAssessment(submission.id, formattedAnswers);
       }
     };
-  }, [submission, assessment, problems, currentUser.id, submitAssessment]);
+  }, [submission, assessment, problems, currentUser?.id, submitAssessment]);
 
   // 2. Countdown Timer ticking
   useEffect(() => {
@@ -245,7 +251,7 @@ export const TakeCoding = () => {
     setEvaluationResult(null);
     setConsoleOutput("");
     setConsoleTab("testcases");
-  }, [currentProblemIdx]);
+  }, [currentProblemIdx, currentProblem?.id]);
 
   // 4. Handle language change, loading respective drafts/templates
   const handleLanguageChange = (lang) => {

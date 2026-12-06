@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   Search,
   Menu,
@@ -14,12 +15,14 @@ import {
 import { Link, useRouter } from "@tanstack/react-router";
 import { useDarkMode } from "@/features/student/hooks/use-dark-mode";
 import { useAppStore } from "@/admin/store/useAppStore";
+import { useLMS } from "@/context/LMSContext";
 import { CourseService, CategoryService } from "@/services/api";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 export function StudentNavbar({ isMobileOpen, setIsMobileOpen }) {
   const isMobile = useMediaQuery("(max-width: 768px)");
   const { toggleSidebar, breadcrumbs, addToast } = useAppStore();
+  const { currentUser, updateProfile } = useLMS();
   const router = useRouter();
 
   const [isDark, setIsDark] = useState(false);
@@ -111,13 +114,13 @@ export function StudentNavbar({ isMobileOpen, setIsMobileOpen }) {
   useEffect(() => {
     if (isSettingsOpen) {
       setTempProfile({
-        name: studentProfile.name,
-        email: "student@xebia.com",
-        university: "Xebia University",
-        image: null,
+        name: currentUser?.name || studentProfile.name,
+        email: currentUser?.email || "student@xebia.com",
+        university: currentUser?.university || currentUser?.department || "Xebia University",
+        image: currentUser?.avatar || null,
       });
     }
-  }, [isSettingsOpen]);
+  }, [isSettingsOpen, currentUser]);
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
@@ -131,7 +134,14 @@ export function StudentNavbar({ isMobileOpen, setIsMobileOpen }) {
   };
 
   const saveSettings = () => {
-    // In a real app, you would call an API to update the profile here.
+    if (currentUser && tempProfile) {
+      updateProfile({
+        name: tempProfile.name,
+        email: tempProfile.email,
+        university: tempProfile.university,
+        ...(tempProfile.image ? { avatar: tempProfile.image } : {}),
+      });
+    }
     addToast("Settings saved successfully.", "success");
     setIsSettingsOpen(false);
   };
@@ -268,109 +278,119 @@ export function StudentNavbar({ isMobileOpen, setIsMobileOpen }) {
         </div>
       </header>
 
-      {/* Account Settings Modal */}
-      {isSettingsOpen && tempProfile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-[#15151f] rounded-2xl w-full max-w-md overflow-hidden shadow-2xl relative animate-in zoom-in-95 duration-200 border border-gray-100 dark:border-[#2e2e3e]">
-            <div className="px-6 py-4 border-b border-gray-100 dark:border-[#2e2e3e] flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Account Settings</h2>
-              <button
-                onClick={() => setIsSettingsOpen(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors text-xl font-bold p-1"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="p-6 space-y-6">
-              <div className="flex flex-col items-center gap-3">
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleImageUpload}
-                  className="hidden"
-                  accept="image/png, image/jpeg"
-                />
-                <div
-                  className="w-24 h-24 rounded-full bg-[#6C1D5F] flex items-center justify-center text-4xl font-bold text-white cursor-pointer hover:bg-[#84117C] transition-colors relative group overflow-hidden"
-                  onClick={() => fileInputRef.current?.click()}
+      {/* Account Settings Modal rendered in document.body portal with solid surface */}
+      {isSettingsOpen &&
+        tempProfile &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+            <div
+              className="rounded-2xl w-full max-w-md overflow-hidden shadow-2xl relative border border-gray-200 dark:border-[#2e2e3e]"
+              style={{ backgroundColor: isDark ? "#15151f" : "#ffffff" }}
+            >
+              <div className="px-6 py-4 border-b border-gray-100 dark:border-[#2e2e3e] flex items-center justify-between">
+                <h2 className="text-lg font-bold text-gray-900 dark:text-white">Account Settings</h2>
+                <button
+                  onClick={() => setIsSettingsOpen(false)}
+                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors text-xl font-bold p-1 cursor-pointer"
                 >
-                  {tempProfile.image ? (
-                    <img
-                      src={tempProfile.image}
-                      alt="Profile"
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    initials
-                  )}
-                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                    <span className="text-white text-xs font-semibold text-center leading-tight px-2">
-                      Change Image
-                    </span>
+                  ✕
+                </button>
+              </div>
+
+              <div className="p-6 space-y-6">
+                <div className="flex flex-col items-center gap-3">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleImageUpload}
+                    className="hidden"
+                    accept="image/png, image/jpeg"
+                  />
+                  <div
+                    className="w-24 h-24 rounded-full bg-[#6C1D5F] flex items-center justify-center text-4xl font-bold text-white cursor-pointer hover:bg-[#84117C] transition-colors relative group overflow-hidden"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    {tempProfile.image ? (
+                      <img
+                        src={tempProfile.image}
+                        alt="Profile"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      initials
+                    )}
+                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <span className="text-white text-xs font-semibold text-center leading-tight px-2">
+                        Change Image
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                    Max size 2MB (JPG, PNG)
                   </div>
                 </div>
-                <div className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                  Max size 2MB (JPG, PNG)
+
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-bold text-gray-700 dark:text-gray-300">
+                      Full Name
+                    </label>
+                    <input
+                      type="text"
+                      value={tempProfile.name}
+                      onChange={(e) => setTempProfile({ ...tempProfile, name: e.target.value })}
+                      className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#6C1D5F]/20 focus:border-[#6C1D5F] transition-all"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-bold text-gray-700 dark:text-gray-300">
+                      Email Address
+                    </label>
+                    <input
+                      type="email"
+                      value={tempProfile.email}
+                      onChange={(e) => setTempProfile({ ...tempProfile, email: e.target.value })}
+                      className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#6C1D5F]/20 focus:border-[#6C1D5F] transition-all"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-bold text-gray-700 dark:text-gray-300">
+                      {currentUser?.role === "teacher" ? "Department" : "University"}
+                    </label>
+                    <input
+                      type="text"
+                      value={tempProfile.university}
+                      onChange={(e) => setTempProfile({ ...tempProfile, university: e.target.value })}
+                      className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#6C1D5F]/20 focus:border-[#6C1D5F] transition-all"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                    Full Name
-                  </label>
-                  <input
-                    type="text"
-                    value={tempProfile.name}
-                    onChange={(e) => setTempProfile({ ...tempProfile, name: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#6C1D5F]/20 focus:border-[#6C1D5F] transition-all"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    value={tempProfile.email}
-                    onChange={(e) => setTempProfile({ ...tempProfile, email: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#6C1D5F]/20 focus:border-[#6C1D5F] transition-all"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                    University
-                  </label>
-                  <input
-                    type="text"
-                    value={tempProfile.university}
-                    onChange={(e) => setTempProfile({ ...tempProfile, university: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-50 dark:bg-[#1a1a24] border border-gray-200 dark:border-[#2e2e3e] rounded-xl text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-[#6C1D5F]/20 focus:border-[#6C1D5F] transition-all"
-                  />
-                </div>
+              <div
+                className="px-6 py-4 border-t border-gray-100 dark:border-[#2e2e3e] flex items-center justify-end gap-3"
+                style={{ backgroundColor: isDark ? "#15151f" : "#ffffff" }}
+              >
+                <button
+                  onClick={() => setIsSettingsOpen(false)}
+                  className="px-5 py-2.5 text-sm font-bold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={saveSettings}
+                  className="px-5 py-2.5 text-sm font-bold bg-[#6C1D5F] hover:bg-[#84117C] text-white rounded-xl shadow-lg transition-all cursor-pointer"
+                >
+                  Save Changes
+                </button>
               </div>
             </div>
-
-            <div className="px-6 py-4 border-t border-gray-100 dark:border-[#2e2e3e] flex items-center justify-end gap-3 bg-white dark:bg-[#15151f]">
-              <button
-                onClick={() => setIsSettingsOpen(false)}
-                className="px-5 py-2.5 text-sm font-bold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={saveSettings}
-                className="px-5 py-2.5 text-sm font-bold bg-[#6C1D5F] hover:bg-[#84117C] text-white rounded-xl shadow-lg transition-all"
-              >
-                Save Changes
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

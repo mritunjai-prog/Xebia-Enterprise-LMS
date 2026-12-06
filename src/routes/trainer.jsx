@@ -8,7 +8,7 @@ export const Route = createFileRoute("/trainer")({
 });
 
 function TrainerLayout() {
-  const { currentUser } = useLMS();
+  const { currentUser, hydrated } = useLMS();
   const navigate = useNavigate();
   const [mounted, setMounted] = useState(false);
 
@@ -17,13 +17,13 @@ function TrainerLayout() {
   }, []);
 
   useEffect(() => {
-    if (mounted && (!currentUser || currentUser.role !== "teacher")) {
+    if (mounted && hydrated && (!currentUser || currentUser.role !== "teacher")) {
       navigate({ to: "/", replace: true });
     }
-  }, [mounted, currentUser, navigate]);
+  }, [mounted, hydrated, currentUser, navigate]);
 
-  if (!mounted || !currentUser || currentUser.role !== "teacher") {
-    return null; // Don't render layout while mounting or redirecting
+  if (!mounted || !hydrated || !currentUser || currentUser.role !== "teacher") {
+    return null; // Don't render layout while mounting/hydrating or redirecting
   }
 
   return <UnifiedLayout portalType="trainer" />;
