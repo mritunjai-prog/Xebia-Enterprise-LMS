@@ -9,6 +9,16 @@ services:
     envVars:
       - key: SERVER_PORT
         value: "8080"
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_ISSUER
+        value: enterprise-lms
+      - key: JWT_ACCESS_TOKEN_MINUTES
+        value: "60"
+      - key: LMS_AUTH_STATE_CACHE_SECONDS
+        value: "15"
+      - key: LMS_AUTH_STATE_FAIL_OPEN
+        value: "false"
       - key: SERVICES_USER
         value: https://xebia-user-service-mritunjai.onrender.com
       - key: SERVICES_COURSE
@@ -32,13 +42,23 @@ services:
         value: "8081"
       - key: JWT_SECRET
         sync: false
+      - key: JWT_ISSUER
+        value: enterprise-lms
       - key: JWT_ACCESS_TOKEN_MINUTES
-        value: "30"
-      - key: BOOTSTRAP_ADMIN_EMAIL
+        value: "60"
+      - key: SEED_ADMIN_PASSWORD
+        value: Admin@123456
+      - key: SEED_TRAINER_PASSWORD
+        value: Trainer@123456
+      - key: SEED_STUDENT_PASSWORD
+        value: Student@123456
+      - key: LMS_QUICK_ACCESS_ENABLED
+        value: "true"
+      - key: LMS_SUPPORT_EMAIL
         value: admin@xebia.com
-      - key: BOOTSTRAP_ADMIN_NAME
-        value: Admin User
-      - key: BOOTSTRAP_ADMIN_INITIAL_PASSWORD
+      - key: SERVICES_BATCH
+        value: https://xebia-batch-service-mritunjai.onrender.com
+      - key: GROQ_API_KEY
         sync: false
       - key: DB_HOST
         fromDatabase:
@@ -121,6 +141,14 @@ services:
     envVars:
       - key: SERVER_PORT
         value: "8086"
+      - key: SERVICES_BATCH
+        value: https://xebia-batch-service-mritunjai.onrender.com
+      - key: JWT_SECRET
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: JAVA_TOOL_OPTIONS
+        value: -Djava.net.preferIPv4Stack=true
       - key: DB_HOST
         fromDatabase:
           name: xebia-postgres-mritunjai
