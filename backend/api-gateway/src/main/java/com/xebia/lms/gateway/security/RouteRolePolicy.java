@@ -91,8 +91,8 @@ public final class RouteRolePolicy {
             new Rule(HttpMethod.POST, "/api/progress/**", STUDENT),
 
             // ---- Trainer allocations: ADMIN writes, ADMIN+TEACHER reads -----
-            new Rule(null, "/api/v1/allocations/**", ADMIN),                   // writes (POST/PUT/DELETE/bulk)
             new Rule(HttpMethod.GET, "/api/v1/allocations/**", TEACHER_ADMIN),
+            new Rule(null, "/api/v1/allocations/**", ADMIN),                   // writes (POST/PUT/DELETE/bulk)
 
             // ---- Batches: ADMIN+TEACHER mutate (ownership in service) -------
             new Rule(HttpMethod.GET, "/api/v1/batches/**", ANY_AUTHENTICATED),
@@ -115,17 +115,17 @@ public final class RouteRolePolicy {
             new Rule(HttpMethod.DELETE, "/api/v1/submissions/all", ADMIN),
             new Rule(HttpMethod.POST, "/api/v1/submissions/*/submit", STUDENT), // student submits own attempt
             new Rule(HttpMethod.POST, "/api/v1/submissions", STUDENT),          // student starts/submits own
-            new Rule(null, "/api/v1/submissions/**", TEACHER_ADMIN),            // grading PUT / delete
             new Rule(HttpMethod.GET, "/api/v1/submissions", ANY_AUTHENTICATED),
             new Rule(HttpMethod.GET, "/api/v1/submissions/**", ANY_AUTHENTICATED),
+            new Rule(null, "/api/v1/submissions/**", TEACHER_ADMIN),            // grading PUT / delete
 
             // ---- Events -------------------------------------------------------
             new Rule(HttpMethod.GET, "/api/v1/events/registrations/my", STUDENT),
             new Rule(null, "/api/v1/events/*/register", STUDENT),              // register / cancel
             new Rule(HttpMethod.GET, "/api/v1/events/*/registration-status", STUDENT),
             new Rule(HttpMethod.GET, "/api/v1/events/*/registrations", ADMIN), // full registrant list
-            new Rule(null, "/api/v1/events/**", ADMIN),                        // admin event CRUD
             new Rule(HttpMethod.GET, "/api/v1/events/**", ANY_AUTHENTICATED),
+            new Rule(null, "/api/v1/events/**", ADMIN),                        // admin event CRUD
 
             // ---- Default: any authenticated user (fail-safe: never anonymous)
             new Rule(null, "/**", ANY_AUTHENTICATED)

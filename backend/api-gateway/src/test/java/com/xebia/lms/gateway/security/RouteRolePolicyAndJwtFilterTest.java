@@ -96,6 +96,28 @@ class RouteRolePolicyAndJwtFilterTest {
                 .isEqualTo(RouteRolePolicy.Decision.ALLOW);
         assertThat(RouteRolePolicy.evaluate("POST", "/api/v1/assessments/ai/complete", "ADMIN"))
                 .isEqualTo(RouteRolePolicy.Decision.ALLOW);
+
+        // Events: all authenticated roles can read, only ADMIN can mutate or list all registrants
+        assertThat(RouteRolePolicy.evaluate("GET", "/api/v1/events", "STUDENT"))
+                .isEqualTo(RouteRolePolicy.Decision.ALLOW);
+        assertThat(RouteRolePolicy.evaluate("GET", "/api/v1/events", "TEACHER"))
+                .isEqualTo(RouteRolePolicy.Decision.ALLOW);
+        assertThat(RouteRolePolicy.evaluate("GET", "/api/v1/events", "ADMIN"))
+                .isEqualTo(RouteRolePolicy.Decision.ALLOW);
+        assertThat(RouteRolePolicy.evaluate("POST", "/api/v1/events", "TEACHER"))
+                .isEqualTo(RouteRolePolicy.Decision.DENY_ROLE);
+        assertThat(RouteRolePolicy.evaluate("GET", "/api/v1/events/123/registrations", "STUDENT"))
+                .isEqualTo(RouteRolePolicy.Decision.DENY_ROLE);
+
+        // Allocations & Submissions: GET must not be shadowed by catch-all mutation rules
+        assertThat(RouteRolePolicy.evaluate("GET", "/api/v1/allocations", "TEACHER"))
+                .isEqualTo(RouteRolePolicy.Decision.ALLOW);
+        assertThat(RouteRolePolicy.evaluate("POST", "/api/v1/allocations", "TEACHER"))
+                .isEqualTo(RouteRolePolicy.Decision.DENY_ROLE);
+        assertThat(RouteRolePolicy.evaluate("GET", "/api/v1/submissions/sub-1", "STUDENT"))
+                .isEqualTo(RouteRolePolicy.Decision.ALLOW);
+        assertThat(RouteRolePolicy.evaluate("PUT", "/api/v1/submissions/sub-1", "STUDENT"))
+                .isEqualTo(RouteRolePolicy.Decision.DENY_ROLE);
     }
 
     @Test
