@@ -63,6 +63,16 @@ public class AuthStateValidator {
         return failOpen;
     }
 
+    public void evict(String token) {
+        if (token != null) {
+            cache.remove(sha256(token));
+        }
+    }
+
+    public void evictAll() {
+        cache.clear();
+    }
+
     public Mono<AuthState> resolve(String token) {
         String key = sha256(token);
         Entry hit = cache.get(key);

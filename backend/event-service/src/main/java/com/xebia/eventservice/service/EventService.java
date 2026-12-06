@@ -36,7 +36,13 @@ public class EventService {
     }
 
     public EventResponse createEvent(CreateEventRequest req, UUID tenantId, String createdBy) {
-        if (req.getRegistrationDeadline().isAfter(req.getStartDateTime())) {
+        if (req.getStartDateTime() == null || req.getEndDateTime() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startDateTime and endDateTime are required");
+        }
+        java.time.Instant deadline = req.getRegistrationDeadline() != null
+                ? req.getRegistrationDeadline()
+                : req.getStartDateTime();
+        if (deadline.isAfter(req.getStartDateTime())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Registration deadline must be before event start");
         }
         if (req.getStartDateTime().isAfter(req.getEndDateTime())) {
@@ -49,7 +55,7 @@ public class EventService {
         event.setImageUrl(req.getImageUrl());
         event.setStartDateTime(req.getStartDateTime());
         event.setEndDateTime(req.getEndDateTime());
-        event.setRegistrationDeadline(req.getRegistrationDeadline());
+        event.setRegistrationDeadline(deadline);
         event.setLocation(req.getLocation());
         event.setOnline(req.isOnline());
         event.setMaxCapacity(req.getMaxCapacity());

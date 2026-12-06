@@ -53,7 +53,7 @@ public class EnrollmentController {
         return new EnrollmentStatusResponse(isEnrolled);
     }
 
-    @GetMapping("/my-courses")
+    @GetMapping({"/my-courses", "/my"})
     public List<Course> getMyCourses(
             @RequestHeader(value = "X-User-Id", required = false) String headerStudentId) {
         return enrollmentService.getMyEnrolledCourses(verifiedStudentId(headerStudentId));

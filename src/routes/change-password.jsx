@@ -59,8 +59,25 @@ function ChangePasswordPage() {
     }
   };
 
-  if (typeof window === "undefined" || !currentUser || !getActiveToken())
-    return null;
+  if (typeof window === "undefined" || !currentUser || !getActiveToken()) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-[#f8f9fb] dark:bg-[#0a0510] p-4">
+        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#15151f] border border-gray-200 dark:border-[#2e2e3e] p-7 shadow-xl text-center space-y-4">
+          <h1 className="text-xl font-bold text-neutral-900 dark:text-white">Sign in required</h1>
+          <p className="text-sm text-neutral-600 dark:text-neutral-300">
+            You must be signed in to change your password. Redirecting to login...
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate({ to: "/" })}
+            className="px-4 py-2 rounded-xl bg-[#6C1D5F] text-white text-sm font-semibold"
+          >
+            Go to Login
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-[#f8f9fb] dark:bg-[#0a0510] p-4">

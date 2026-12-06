@@ -158,7 +158,15 @@ public class JwtAuthGatewayFilter implements GlobalFilter, Ordered {
                                     ? "123e4567-e89b-12d3-a456-426614174000" : tenantId)
                             .header("X-Gateway-Verified", "true")
                             .build();
-                    return chain.filter(exchange.mutate().request(verified).build());
+                    return chain.filter(exchange.mutate().request(verified).build())
+                            .doOnSuccess(ignored -> {
+                                if ("/api/v1/auth/change-password".equals(path)) {
+                                    authStateValidator.evict(authToken);
+                                } else if (path.startsWith("/api/v1/auth/admin/")
+                                        || (!HttpMethod.GET.equals(method) && path.startsWith("/api/v1/users"))) {
+                                    authStateValidator.evictAll();
+                                }
+                            });
                 })
                 .onErrorResume(AuthStateValidator.StaleTokenException.class,
                         ex -> reject(exchange, stripped, 401, null, "Invalid or expired token"))
