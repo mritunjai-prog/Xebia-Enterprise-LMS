@@ -9,18 +9,17 @@ import {
   X,
   BookOpen,
 } from "lucide-react";
-import {
-  studentProfile,
-} from "@/features/student/mocks/dummy-data";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useDarkMode } from "@/features/student/hooks/use-dark-mode";
 import { useAppStore } from "@/admin/store/useAppStore";
+import { useLMS } from "@/context/LMSContext";
 import { CourseService, CategoryService } from "@/services/api";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 export function StudentNavbar({ isMobileOpen, setIsMobileOpen }) {
   const isMobile = useMediaQuery("(max-width: 768px)");
   const { toggleSidebar, breadcrumbs, addToast } = useAppStore();
+  const { currentUser } = useLMS();
   const router = useRouter();
 
   const [isDark, setIsDark] = useState(false);
@@ -119,10 +118,10 @@ export function StudentNavbar({ isMobileOpen, setIsMobileOpen }) {
   useEffect(() => {
     if (isSettingsOpen) {
       setTempProfile({
-        name: studentProfile.name,
-        email: "student@xebia.com",
-        university: "Xebia University",
-        image: null,
+        name: currentUser?.name || "Student",
+        email: currentUser?.email || "",
+        university: currentUser?.department || "",
+        image: currentUser?.avatar || null,
       });
       setSettingsTab("profile");
       setCurrentPw(""); setNewPw(""); setConfirmPw("");

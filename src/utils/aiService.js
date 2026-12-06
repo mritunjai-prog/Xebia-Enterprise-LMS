@@ -37,15 +37,10 @@ Difficulty: ${difficulty || "Medium"}
 
 The description should be 2-3 sentences long and suitable for an enterprise Learning Management System.`;
 
-  try {
-    return await callGroqApi([
-      { role: "system", content: "You are an expert assessment designer for an enterprise LMS." },
-      { role: "user", content: prompt },
-    ]);
-  } catch (error) {
-    console.warn("API Error, falling back to dummy description.");
-    return `This is a comprehensive assessment covering key concepts in ${subject || "this topic"}. Designed for ${difficulty || "all"} proficiency levels, it evaluates your understanding and application of core principles effectively.`;
-  }
+  return await callGroqApi([
+    { role: "system", content: "You are an expert assessment designer for an enterprise LMS." },
+    { role: "user", content: prompt },
+  ]);
 };
 
 export const generateQuestions = async (topic, count, taxonomy, type) => {
@@ -69,32 +64,19 @@ If type is "coding": { "id": "q_timestamp_index", "type": "coding", "question": 
 
 Output MUST be strictly valid JSON.`;
 
-  try {
-    const responseContent = await callGroqApi(
-      [
-        {
-          role: "system",
-          content:
-            "You are an expert curriculum designer. You only respond with strictly valid JSON.",
-        },
-        { role: "user", content: prompt },
-      ],
-      "json",
-    );
-    const parsed = JSON.parse(responseContent);
-    return parsed.questions || [];
-  } catch (err) {
-    console.warn("API Error, falling back to dummy questions.");
-    const dummyQuestions = Array.from({ length: count }).map((_, i) => ({
-      id: `q_dummy_${Date.now()}_${i}`,
-      type: type === "Mixed Types (All)" ? "mcq" : type,
-      question: `Mock AI Question ${i + 1} about ${topic} (${taxonomy})`,
-      options: ["Option A", "Option B", "Option C", "Option D"],
-      correctAnswer: "Option B",
-      marks: 2,
-    }));
-    return dummyQuestions;
-  }
+  const responseContent = await callGroqApi(
+    [
+      {
+        role: "system",
+        content:
+          "You are an expert curriculum designer. You only respond with strictly valid JSON.",
+      },
+      { role: "user", content: prompt },
+    ],
+    "json",
+  );
+  const parsed = JSON.parse(responseContent);
+  return parsed.questions || [];
 };
 
 export const evaluateSubmission = async (
@@ -120,33 +102,25 @@ Return ONLY a valid JSON object with exactly these two keys:
 - "suggestedMarks" (number)
 - "remarks" (string)`;
 
-  try {
-    const responseContent = await callGroqApi(
-      [
-        {
-          role: "system",
-          content:
-            "You are a strict but fair AI grader for an enterprise LMS. You only respond with strictly valid JSON.",
-        },
-        { role: "user", content: prompt },
-      ],
-      "json",
-    );
-    const parsed = JSON.parse(responseContent);
-    return {
-      suggestedMarks:
-        typeof parsed.suggestedMarks === "number"
-          ? parsed.suggestedMarks
-          : Math.round(maxMarks * 0.5),
-      remarks: parsed.remarks || "Evaluated by AI.",
-    };
-  } catch (err) {
-    console.warn("API Error, falling back to dummy evaluation.");
-    return {
-      suggestedMarks: Math.round(maxMarks * 0.8),
-      remarks: "Good effort, but could be improved (Mock AI Evaluation).",
-    };
-  }
+  const responseContent = await callGroqApi(
+    [
+      {
+        role: "system",
+        content:
+          "You are a strict but fair AI grader for an enterprise LMS. You only respond with strictly valid JSON.",
+      },
+      { role: "user", content: prompt },
+    ],
+    "json",
+  );
+  const parsed = JSON.parse(responseContent);
+  return {
+    suggestedMarks:
+      typeof parsed.suggestedMarks === "number"
+        ? parsed.suggestedMarks
+        : Math.round(maxMarks * 0.5),
+    remarks: parsed.remarks || "Evaluated by AI.",
+  };
 };
 
 export const evaluateCodeExecution = async (

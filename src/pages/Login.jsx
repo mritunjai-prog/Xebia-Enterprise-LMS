@@ -22,18 +22,6 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
-// Built-in Quick Access fallback: if the public demo-accounts endpoint is
-// unreachable (backend down / gateway flap / preview edge error), the cards
-// STILL render from this list — same public seeded info the endpoint exposes.
-const FALLBACK_DEMO_ACCOUNTS = [
-  { name: "Admin", email: "admin@xebia.com", role: "admin", demoPassword: "Admin@123456" },
-  { name: "Manish", email: "manish@xebia.com", role: "teacher", demoPassword: "Trainer@123456" },
-  { name: "Mritunjai", email: "mritunjai@xebia.com", role: "teacher", demoPassword: "Trainer@123456" },
-  { name: "Vijay", email: "vijay@xebia.com", role: "student", demoPassword: "Student@123456" },
-  { name: "Abhijeet", email: "abhijeet@xebia.com", role: "student", demoPassword: "Student@123456" },
-  { name: "Vinit", email: "vinit@xebia.com", role: "student", demoPassword: "Student@123456" },
-];
-
 // The support mail row must ALWAYS render in the Student/Trainer forgot
 // popup (user rule: "mail wala rakho") — this fallback keeps it visible even
 // before the public support-contact endpoint resolves or if it is unreachable.
@@ -117,10 +105,7 @@ export const Login = () => {
         if (alive && Array.isArray(list)) setDemoAccounts(list);
       })
       .catch(() => {
-        // Backend unreachable — render the built-in demo cards so Quick
-        // Access never looks broken. (An EMPTY list from a reachable
-        // backend means quick access is disabled — that is respected.)
-        if (alive) setDemoAccounts(FALLBACK_DEMO_ACCOUNTS);
+        if (alive) setDemoAccounts([]);
       });
     return () => {
       alive = false;

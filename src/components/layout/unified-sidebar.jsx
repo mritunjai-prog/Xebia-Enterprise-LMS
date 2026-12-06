@@ -31,7 +31,6 @@ import {
   ChevronRight,
   Settings,
 } from "lucide-react";
-import { studentProfile } from "@/features/student/mocks/dummy-data";
 import { useAppStore } from "@/admin/store/useAppStore";
 import { useLMS } from "../../context/LMSContext";
 import { setActiveSession, setActiveToken } from "@/services/api";
