@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://xebia-api-gateway-mritunjai.onrender.com/api/$1"
+    }
+  ]
+}

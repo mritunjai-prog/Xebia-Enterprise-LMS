@@ -19,3 +19,10 @@ spring:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
+
+lms:
+  jwt:
+    # Defense-in-depth: validate JWTs when present (secret strictly from env)
+    secret: ${JWT_SECRET:}
+    issuer: ${JWT_ISSUER:enterprise-lms}
+    access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:60}

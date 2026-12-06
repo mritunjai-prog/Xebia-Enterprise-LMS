@@ -15,30 +15,57 @@ import {
   X,
   Image as ImageIcon,
   LayoutTemplate,
-  Table,
 } from "lucide-react";
 import { useRouter } from "@tanstack/react-router";
 import { useAppStore } from "../../store/useAppStore";
 import { CourseService } from "@/services/api";
+import { PdfViewer } from "@/components/ui/PdfViewer";
 import {
   getCloudinaryAssetUrl,
   getCloudinaryDocumentPreviewUrl,
-  normalizeCloudinaryDocumentUrl,
 } from "../../../lib/cloudinary";
 
 const BRAND = "#6C1D5F";
 const BRAND_LIGHT = "rgba(108,29,95,0.08)";
+const MAX_INLINE_FILE_MB = 10;
 
-const uploadToCloudinary = async (file) => {
+const isCloudinaryConfigured = () => {
   const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
   const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
+  return Boolean(
+    cloudName &&
+      uploadPreset &&
+      cloudName !== "your_cloud_name" &&
+      cloudName !== "your-cloud-name" &&
+      uploadPreset !== "your_upload_preset" &&
+      uploadPreset !== "your-preset",
+  );
+};
 
-  if (!cloudName || !uploadPreset) {
+const readFileAsDataUrl = (file, maxMb = MAX_INLINE_FILE_MB) =>
+  new Promise((resolve, reject) => {
+    if (file.size > maxMb * 1024 * 1024) {
+      reject(new Error(`File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Max ${maxMb} MB allowed without Cloudinary.`));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Failed to read file."));
+    reader.readAsDataURL(file);
+  });
+
+const uploadFileAsset = async (file, { allowDataFallback = true } = {}) => {
+  if (!isCloudinaryConfigured()) {
+    if (allowDataFallback) {
+      return await readFileAsDataUrl(file);
+    }
     throw new Error(
-      "Cloudinary is not configured. Please use the URL field directly instead, or add VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET to your .env file.",
+      "Cloudinary is not configured. Please paste a Video/YouTube URL below or set VITE_CLOUDINARY_CLOUD_NAME and VITE_CLOUDINARY_UPLOAD_PRESET in .env.",
     );
   }
 
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
+  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
   const fd = new FormData();
   fd.append("file", file);
   fd.append("upload_preset", uploadPreset);
@@ -49,7 +76,7 @@ const uploadToCloudinary = async (file) => {
   });
 
   if (!response.ok) {
-    const errorData = await response.json();
+    const errorData = await response.json().catch(() => ({}));
     throw new Error(errorData.error?.message || "Failed to upload file");
   }
 
@@ -59,13 +86,10 @@ const uploadToCloudinary = async (file) => {
 
 const BLOCK_TYPES = [
   { id: "Text", label: "Text", icon: FileText, backendType: "NOTE" },
-  { id: "Heading", label: "Heading", icon: FileText, backendType: "NOTE" },
   { id: "Code", label: "Code", icon: Code, backendType: "NOTE" },
-  { id: "Video", label: "Video", icon: Video, backendType: "VIDEO_REFERENCE" },
-  { id: "Image", label: "Image", icon: ImageIcon, backendType: "NOTE" },
   { id: "PDF", label: "PDF", icon: FileText, backendType: "PDF" },
-  { id: "Callout", label: "Callout", icon: LayoutTemplate, backendType: "NOTE" },
-  { id: "Table", label: "Table", icon: Table, backendType: "COMPARISON_TABLE" },
+  { id: "Image", label: "Image", icon: ImageIcon, backendType: "NOTE" },
+  { id: "Video", label: "Video", icon: Video, backendType: "VIDEO_REFERENCE" },
 ];
 
 const FileUpload = ({ accept, onUpload, label }) => {
@@ -157,19 +181,12 @@ export default function ContentManager({ submoduleId, courseId, moduleId }) {
     pdfUrl: "",
     alt: "",
     caption: "",
-    headingLevel: 1,
     contentOrder: 1,
     isActive: true,
   });
 
   const patchFormData = (updates) => {
-    setFormData((current) => {
-      const next = { ...current, ...updates };
-      if (next.pdfUrl) {
-        next.pdfUrl = normalizeCloudinaryDocumentUrl(next.pdfUrl);
-      }
-      return next;
-    });
+    setFormData((current) => ({ ...current, ...updates }));
   };
 
   useEffect(() => {
@@ -193,12 +210,33 @@ export default function ContentManager({ submoduleId, courseId, moduleId }) {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    const typeDef = BLOCK_TYPES.find((b) => b.id === activeType);
-    const normalizedFormData = {
-      ...formData,
-      pdfUrl: normalizeCloudinaryDocumentUrl(formData.pdfUrl),
-    };
-    const storageRef = JSON.stringify({ uiType: activeType, ...normalizedFormData });
+    if (isUploadingFile) {
+      addToast("Please wait for the file upload to finish.", "warning");
+      return;
+    }
+    if (activeType === "Text" && !formData.text.trim()) {
+      addToast("Please enter text content.", "error");
+      return;
+    }
+    if (activeType === "Code" && !formData.code.trim()) {
+      addToast("Please enter code content.", "error");
+      return;
+    }
+    if (activeType === "PDF" && !formData.pdfUrl.trim()) {
+      addToast("Please upload a PDF file or enter a PDF URL.", "error");
+      return;
+    }
+    if (activeType === "Image" && !formData.imageUrl.trim()) {
+      addToast("Please upload an image or enter an Image URL.", "error");
+      return;
+    }
+    if (activeType === "Video" && !formData.videoUrl.trim()) {
+      addToast("Please upload a video or enter a Video URL.", "error");
+      return;
+    }
+
+    const typeDef = BLOCK_TYPES.find((b) => b.id === activeType) || BLOCK_TYPES[0];
+    const storageRef = JSON.stringify({ uiType: activeType, ...formData });
 
     try {
       if (editId) {
@@ -254,25 +292,23 @@ export default function ContentManager({ submoduleId, courseId, moduleId }) {
       data = parsed || {};
     } catch (e) {}
 
-    // Find the correct activeType from the saved data
-    const uiType =
+    // Find the correct activeType from the saved data (map any legacy removed types to Text)
+    const rawUiType =
       data.uiType || BLOCK_TYPES.find((b) => b.backendType === block.type)?.id || "Text";
+    const uiType = BLOCK_TYPES.some((b) => b.id === rawUiType) ? rawUiType : "Text";
 
     setEditId(block.id);
     setActiveType(uiType);
     setFormData({
       title: block.title,
-      text: data.text || "",
-      headingText: data.headingText || "",
+      text: data.text || data.headingText || "",
       code: data.code || "",
       language: data.language || "javascript",
       videoUrl: data.videoUrl || "",
       imageUrl: data.imageUrl || "",
       pdfUrl: data.pdfUrl || "",
-      tableData: data.tableData || "",
       alt: data.alt || "",
       caption: data.caption || "",
-      headingLevel: data.headingLevel || 1,
       contentOrder: block.position,
       isActive: data.isActive !== false,
     });
@@ -285,16 +321,13 @@ export default function ContentManager({ submoduleId, courseId, moduleId }) {
     setFormData({
       title: "",
       text: "",
-      headingText: "",
       code: "",
       language: "javascript",
       videoUrl: "",
       imageUrl: "",
       pdfUrl: "",
-      tableData: "",
       alt: "",
       caption: "",
-      headingLevel: 1,
       contentOrder: blocks.length + 1,
       isActive: true,
     });
@@ -505,64 +538,26 @@ export default function ContentManager({ submoduleId, courseId, moduleId }) {
                   </div>
                 </div>
 
-                {activeType === "Heading" && (
+                {activeType === "Text" && (
                   <div className="space-y-4">
                     <div>
                       <label className="text-xs font-bold text-muted-foreground uppercase block mb-1.5">
-                        Heading Level
+                        Import from .TXT (Optional)
                       </label>
-                      <select
-                        className={inputCls}
-                        value={formData.headingLevel}
-                        onChange={(e) =>
-                          setFormData({ ...formData, headingLevel: parseInt(e.target.value) })
-                        }
-                      >
-                        <option value={1}>H1</option>
-                        <option value={2}>H2</option>
-                        <option value={3}>H3</option>
-                        <option value={4}>H4</option>
-                        <option value={5}>H5</option>
-                        <option value={6}>H6</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="text-xs font-bold text-muted-foreground uppercase block mb-1.5">
-                        Heading Text
-                      </label>
-                      <input
-                        type="text"
-                        className={inputCls}
-                        value={formData.headingText}
-                        onChange={(e) => setFormData({ ...formData, headingText: e.target.value })}
-                        placeholder="Enter heading text..."
+                      <FileUpload
+                        accept=".txt"
+                        onUpload={(file) => {
+                          const reader = new FileReader();
+                          reader.onload = (e) =>
+                            setFormData((prev) => ({ ...prev, text: e.target.result }));
+                          reader.readAsText(file);
+                        }}
+                        label="Drag & drop a .txt file to import text"
                       />
                     </div>
-                  </div>
-                )}
-
-                {(activeType === "Text" || activeType === "Callout") && (
-                  <div className="space-y-4">
-                    {activeType === "Text" && (
-                      <div>
-                        <label className="text-xs font-bold text-muted-foreground uppercase block mb-1.5">
-                          Import from .TXT (Optional)
-                        </label>
-                        <FileUpload
-                          accept=".txt"
-                          onUpload={(file) => {
-                            const reader = new FileReader();
-                            reader.onload = (e) =>
-                              setFormData({ ...formData, text: e.target.result });
-                            reader.readAsText(file);
-                          }}
-                          label="Drag & drop a .txt file to import text"
-                        />
-                      </div>
-                    )}
                     <div>
                       <label className="text-xs font-bold text-muted-foreground uppercase block mb-1.5">
-                        {activeType === "Callout" ? "Body" : "Text"}
+                        Text
                       </label>
                       <textarea
                         rows={6}
@@ -619,7 +614,7 @@ export default function ContentManager({ submoduleId, courseId, moduleId }) {
                         onUpload={async (file) => {
                           try {
                             setIsUploadingFile(true);
-                            const url = await uploadToCloudinary(file);
+                            const url = await uploadFileAsset(file, { allowDataFallback: false });
                             patchFormData({ videoUrl: url });
                             addToast("Video uploaded successfully!", "success");
                           } catch (err) {
@@ -667,7 +662,7 @@ export default function ContentManager({ submoduleId, courseId, moduleId }) {
                         onUpload={async (file) => {
                           try {
                             setIsUploadingFile(true);
-                            const url = await uploadToCloudinary(file);
+                            const url = await uploadFileAsset(file, { allowDataFallback: true });
                             patchFormData({ imageUrl: url });
                             addToast("Image uploaded successfully!", "success");
                           } catch (err) {
@@ -686,9 +681,13 @@ export default function ContentManager({ submoduleId, courseId, moduleId }) {
                       <input
                         type="url"
                         className={inputCls}
-                        value={formData.imageUrl}
-                        onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                        placeholder="https://..."
+                        value={formData.imageUrl.startsWith("data:") ? "" : formData.imageUrl}
+                        onChange={(e) => patchFormData({ imageUrl: e.target.value })}
+                        placeholder={
+                          formData.imageUrl.startsWith("data:")
+                            ? "Uploaded image attached (paste URL here to replace)"
+                            : "https://..."
+                        }
                       />
                     </div>
                     {formData.imageUrl && (
@@ -734,11 +733,11 @@ export default function ContentManager({ submoduleId, courseId, moduleId }) {
                         Upload PDF
                       </label>
                       <FileUpload
-                        accept=".pdf"
+                        accept=".pdf,application/pdf"
                         onUpload={async (file) => {
                           try {
                             setIsUploadingFile(true);
-                            const url = await uploadToCloudinary(file);
+                            const url = await uploadFileAsset(file, { allowDataFallback: true });
                             patchFormData({ pdfUrl: url });
                             addToast("PDF uploaded successfully!", "success");
                           } catch (err) {
@@ -757,42 +756,30 @@ export default function ContentManager({ submoduleId, courseId, moduleId }) {
                       <input
                         type="url"
                         className={inputCls}
-                        value={formData.pdfUrl}
+                        value={formData.pdfUrl.startsWith("data:") ? "" : formData.pdfUrl}
                         onChange={(e) => patchFormData({ pdfUrl: e.target.value })}
-                        placeholder="https://..."
+                        placeholder={
+                          formData.pdfUrl.startsWith("data:")
+                            ? "Uploaded PDF file attached (paste URL here to replace)"
+                            : "https://..."
+                        }
                       />
                     </div>
                     {formData.pdfUrl && (
                       <div className="mt-4 rounded-xl overflow-hidden border border-border shadow-sm bg-gray-50 dark:bg-card">
-                        <img
-                          src={getCloudinaryDocumentPreviewUrl(formData.pdfUrl)}
-                          alt="PDF preview"
-                          className="w-full h-auto object-contain"
-                        />
-                        <div className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-                          PDF preview uses the first page image generated by Cloudinary.
-                        </div>
+                        {formData.pdfUrl.startsWith("data:") || !formData.pdfUrl.includes("res.cloudinary.com") ? (
+                          <div className="w-full h-96">
+                            <PdfViewer url={formData.pdfUrl} title="PDF preview" />
+                          </div>
+                        ) : (
+                          <img
+                            src={getCloudinaryDocumentPreviewUrl(formData.pdfUrl)}
+                            alt="PDF preview"
+                            className="w-full h-auto object-contain"
+                          />
+                        )}
                       </div>
                     )}
-                  </div>
-                )}
-
-                {activeType === "Table" && (
-                  <div>
-                    <label className="text-xs font-bold text-muted-foreground uppercase block mb-1.5">
-                      JSON Table Data
-                    </label>
-                    <p className="text-xs text-gray-400 mb-2">
-                      Format:{" "}
-                      <code className="bg-gray-100 dark:bg-gray-800 px-1 rounded">{`[{"Col1":"Val1","Col2":"Val2"}]`}</code>
-                    </p>
-                    <textarea
-                      rows={6}
-                      className={`${inputCls} font-mono`}
-                      value={formData.tableData}
-                      onChange={(e) => setFormData({ ...formData, tableData: e.target.value })}
-                      placeholder={`[{"Feature":"Compiler","Description":"Translates entire source code at once"},{"Feature":"Interpreter","Description":"Translates source code line by line"}]`}
-                    />
                   </div>
                 )}
 
@@ -823,10 +810,11 @@ export default function ContentManager({ submoduleId, courseId, moduleId }) {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-sm font-bold text-white shadow-sm"
+                  disabled={isUploadingFile}
+                  className="px-4 py-2 rounded-xl text-sm font-bold text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                   style={{ background: BRAND }}
                 >
-                  {editId ? "Update Block" : "Add Block"}
+                  {isUploadingFile ? "Uploading..." : editId ? "Update Block" : "Add Block"}
                 </button>
               </div>
             </form>

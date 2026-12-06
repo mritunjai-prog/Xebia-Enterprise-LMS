@@ -31,9 +31,9 @@ import {
   ChevronRight,
   Settings,
 } from "lucide-react";
-import { studentProfile } from "@/features/student/mocks/dummy-data";
 import { useAppStore } from "@/admin/store/useAppStore";
 import { useLMS } from "../../context/LMSContext";
+import { setActiveSession, setActiveToken } from "@/services/api";
 import { clsx } from "clsx";
 import logoPurple from "@/assets/logo-purple.png";
 import logoWhite from "@/assets/logo-white.png";
@@ -69,6 +69,7 @@ const navConfig = Object.freeze({
     Object.freeze({ name: "Curriculum", href: "/admin/curriculum", icon: Layers }),
     Object.freeze({ name: "Events", href: "/admin/events", icon: CalendarDays }),
     Object.freeze({ name: "Users", href: "/admin/users", icon: Users }),
+    Object.freeze({ name: "Support Contact", href: "/admin/support", icon: MessageSquare }),
     Object.freeze({ isDivider: true, name: "Batch Management" }),
     Object.freeze({ name: "Overview", href: "/admin/batches", icon: LayoutDashboard, section: "batch" }),
     Object.freeze({ name: "Analytics", href: "/admin/batches/analytics", icon: PieChart, section: "batch" }),
@@ -189,9 +190,13 @@ export function UnifiedSidebar({ isMobileOpen, setIsMobileOpen, portalType = "st
     portalType === "student"
       ? currentUser?.name || "Student"
       : portalType === "trainer"
-        ? currentUser?.name || "Trainer"
+        ? currentUser?.name || "Trainer User"
         : adminProfile?.name || "Admin";
-  const initials = getFirstNameInitial(profileName);
+  const initials = profileName
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase();
 
   return (
     <div className={clsx("sidebar sidebar-student", isMobileOpen && "mobile-open", isSidebarCollapsed && !isMobileOpen && "collapsed")}>
@@ -347,9 +352,8 @@ export function UnifiedSidebar({ isMobileOpen, setIsMobileOpen, portalType = "st
         </div>
         <button
           onClick={() => {
-            logout();
-            localStorage.removeItem("lms_token");
-            localStorage.removeItem("session");
+            setActiveToken(null);
+            setActiveSession(null);
             window.location.href = "/";
           }}
           className="sidebar-user w-full text-left mt-1 border-none bg-transparent cursor-pointer"

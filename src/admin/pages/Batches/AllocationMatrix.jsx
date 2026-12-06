@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search, Download, Trash2, Eye, ChevronLeft, ChevronRight,
@@ -217,13 +218,11 @@ export default function AllocationMatrix() {
                       {/* Trainer */}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          {trainer?.avatar ? (
-                            <img src={trainer.avatar} alt="" className="w-8 h-8 rounded-full object-cover shrink-0" />
-                          ) : (
-                            <div className="w-8 h-8 rounded-full bg-[#6C1D5F]/10 flex items-center justify-center shrink-0">
-                              <Users className="w-4 h-4 text-[#6C1D5F]" />
-                            </div>
-                          )}
+                          <UserAvatar
+                            name={trainer?.name}
+                            src={trainer?.avatar}
+                            className="w-8 h-8 rounded-full bg-[#6C1D5F]/10 text-[#6C1D5F] font-bold text-[10px] shrink-0"
+                          />
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{trainer?.name || alloc.trainerId?.substring(0, 8) + "..."}</p>
                             <p className="text-xs text-gray-500 truncate">{trainer?.department || ""}</p>

@@ -2,7 +2,9 @@ import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useLMS } from "../context/LMSContext";
 import { getFirstNameInitial } from "../lib/avatar-utils";
 import { toast } from "../components/Toast";
-import { CourseService } from "../services/api";
+import { CourseService, AllocationService, UserService } from "../services/api";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { compressImageToDataUrl } from "@/components/ui/BatchCover";
 import {
   Plus,
   Edit,
@@ -66,6 +68,11 @@ export const BatchManagement = () => {
   // Admin-created courses for dropdown
   const [adminCourses, setAdminCourses] = useState([]);
 
+  // Batches allocated to this trainer
+  const [allocatedBatchIds, setAllocatedBatchIds] = useState([]);
+  // Full active student roster for enrollment (GET /api/v1/users is team-scoped for trainers)
+  const [enrollableStudents, setEnrollableStudents] = useState([]);
+
   // Unique courses for filter
   const uniqueCourses = useMemo(() => {
     const courses = batches.map((b) => b.course).filter(Boolean);
@@ -84,6 +91,38 @@ export const BatchManagement = () => {
     };
     fetchCourses();
   }, []);
+
+  // Fetch trainer allocations and enrollable student roster on mount
+  useEffect(() => {
+    if (currentUser?.id) {
+      AllocationService.getTrainerAllocations(currentUser.id)
+        .then((allocations) => {
+          if (Array.isArray(allocations)) {
+            setAllocatedBatchIds(allocations.map((a) => a.batchId));
+          }
+        })
+        .catch((err) => console.error("Failed to load trainer allocations:", err));
+
+      UserService.getEnrollableStudents()
+        .then((list) => {
+          if (Array.isArray(list)) {
+            setEnrollableStudents(list);
+          }
+        })
+        .catch((err) => console.error("Failed to load enrollable students:", err));
+    }
+  }, [currentUser]);
+
+  const availableStudents = useMemo(() => {
+    const byId = new Map();
+    for (const s of enrollableStudents) {
+      if (s?.id) byId.set(s.id, s);
+    }
+    for (const s of students) {
+      if (s?.id && !byId.has(s.id)) byId.set(s.id, s);
+    }
+    return Array.from(byId.values());
+  }, [enrollableStudents, students]);
 
   // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -112,9 +151,11 @@ export const BatchManagement = () => {
   const filteredBatches = useMemo(() => {
     let result = batches;
 
-    // Only show batches created by the current trainer
+    // Only show batches created by or allocated to the current trainer
     if (currentUser?.id) {
-      result = result.filter((b) => b.createdBy === currentUser.id);
+      result = result.filter(
+        (b) => b.createdBy === currentUser.id || allocatedBatchIds.includes(b.id)
+      );
     }
 
     // Search
@@ -149,7 +190,7 @@ export const BatchManagement = () => {
     return result;
   }, [batches, searchQuery, statusFilter, courseFilter, sortBy]);
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
 
@@ -159,11 +200,12 @@ export const BatchManagement = () => {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      setBatchIconUpload(event.target.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      setBatchIconUpload(compressed);
+    } catch (err) {
+      toast.add(err?.message || "Could not process image.", "error");
+    }
   };
 
   const getFinalIcon = () => {
@@ -233,11 +275,11 @@ export const BatchManagement = () => {
     setCourse(batch.course);
     setInitialIconState(batch.icon);
     setBatchStatus(batch.status || "active");
-    setEnrolledStudentIds(batch.students);
+    setEnrolledStudentIds(batch.students || []);
     setIsEditModalOpen(true);
   };
 
-  const handleEditSubmit = (e) => {
+  const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!selectedBatch) return;
     if (!batchName.trim()) {
@@ -246,13 +288,20 @@ export const BatchManagement = () => {
     }
 
     const finalIcon = getFinalIcon();
-    editBatch(selectedBatch.id, batchName.trim(), selectedBatch.course,
-      enrolledStudentIds,
-      finalIcon,
-      batchStatus,
-    );
-    toast.add(`Batch "${batchName}" updated successfully!`, "success");
-    setIsEditModalOpen(false);
+    try {
+      await editBatch(
+        selectedBatch.id,
+        batchName.trim(),
+        selectedBatch.course,
+        enrolledStudentIds,
+        finalIcon,
+        batchStatus,
+      );
+      toast.add(`Batch "${batchName}" updated successfully!`, "success");
+      setIsEditModalOpen(false);
+    } catch (err) {
+      toast.add(err?.message || "Failed to save batch changes to server.", "error");
+    }
   };
 
   const handleDeleteClick = (e, batchId, name) => {
@@ -798,7 +847,11 @@ export const BatchManagement = () => {
                     </label>
 
                     <div className="flex-1 overflow-y-auto border border-neutral-200 dark:border-neutral-700 rounded-2xl divide-y divide-neutral-100 dark:divide-neutral-800 bg-neutral-50 dark:bg-neutral-950/50 p-2 space-y-1 custom-scrollbar shadow-inner min-h-[300px]">
-                      {students.map((student) => {
+                      {availableStudents.length === 0 ? (
+                        <div className="h-full min-h-[260px] flex items-center justify-center text-xs font-semibold text-neutral-400">
+                          No active students found
+                        </div>
+                      ) : availableStudents.map((student) => {
                         const isChecked = enrolledStudentIds.includes(student.id);
                         return (
                           <div
@@ -811,17 +864,11 @@ export const BatchManagement = () => {
                             className={`p-2.5 flex items-center justify-between rounded-xl cursor-pointer transition-all ${isChecked ? "bg-white dark:bg-neutral-800 shadow-md border border-neutral-200 dark:border-neutral-700" : "hover:bg-neutral-100 dark:hover:bg-neutral-900 border border-transparent"}`}
                           >
                             <div className="flex items-center gap-3 max-w-[80%]">
-                              {student.avatar ? (
-                                <img
-                                  src={student.avatar}
-                                  alt=""
-                                  className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm"
-                                />
-                              ) : (
-                                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#01AC9F] to-[#018E83] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm">
-                                  {getFirstNameInitial(student.name)}
-                                </div>
-                              )}
+                              <UserAvatar
+                                name={student.name}
+                                src={student.avatar}
+                                className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm bg-[#01AC9F]/10 text-[#01AC9F] font-bold text-xs shrink-0"
+                              />
                               <div className="truncate">
                                 <p className="font-bold text-neutral-800 dark:text-neutral-200 truncate">
                                   {student.name}
@@ -930,7 +977,11 @@ export const BatchManagement = () => {
                     </label>
 
                     <div className="flex-1 overflow-y-auto border border-neutral-200 dark:border-neutral-700 rounded-2xl divide-y divide-neutral-100 dark:divide-neutral-800 bg-neutral-50 dark:bg-neutral-950/50 p-2 space-y-1 custom-scrollbar shadow-inner min-h-[300px]">
-                      {students.map((student) => {
+                      {availableStudents.length === 0 ? (
+                        <div className="h-full min-h-[260px] flex items-center justify-center text-xs font-semibold text-neutral-400">
+                          No active students found
+                        </div>
+                      ) : availableStudents.map((student) => {
                         const isChecked = enrolledStudentIds.includes(student.id);
                         return (
                           <div
@@ -939,17 +990,11 @@ export const BatchManagement = () => {
                             className={`p-2.5 flex items-center justify-between rounded-xl cursor-pointer transition-all ${isChecked ? "bg-white dark:bg-neutral-800 shadow-md border border-neutral-200 dark:border-neutral-700" : "hover:bg-neutral-100 dark:hover:bg-neutral-900 border border-transparent"}`}
                           >
                             <div className="flex items-center gap-3 max-w-[80%]">
-                              {student.avatar ? (
-                                <img
-                                  src={student.avatar}
-                                  alt=""
-                                  className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm"
-                                />
-                              ) : (
-                                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#01AC9F] to-[#018E83] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm">
-                                  {getFirstNameInitial(student.name)}
-                                </div>
-                              )}
+                              <UserAvatar
+                                name={student.name}
+                                src={student.avatar}
+                                className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm bg-[#01AC9F]/10 text-[#01AC9F] font-bold text-xs shrink-0"
+                              />
                               <div className="truncate">
                                 <p className="font-bold text-neutral-800 dark:text-neutral-200 truncate">
                                   {student.name}

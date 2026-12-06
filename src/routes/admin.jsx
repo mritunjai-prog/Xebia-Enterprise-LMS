@@ -1,19 +1,33 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState, useLayoutEffect } from "react";
 import { UnifiedLayout } from "@/components/layout/unified-layout";
+import { getActiveSession, getActiveToken } from "../services/api";
 
 export const Route = createFileRoute("/admin")({
   component: AdminLayout,
 });
 
 function AdminLayout() {
-  const [mounted, setMounted] = useState(false);
+  const [authorizedForUi, setAuthorizedForUi] = useState(false);
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  // useLayoutEffect (not useEffect): the gate decision is applied BEFORE the
+  // browser paints, so the `return null` first render never becomes a visible
+  // white flash after login.
+  useLayoutEffect(() => {
+    try {
+      const token = getActiveToken();
+      const user = getActiveSession();
+      if (!token || String(user?.role || "").toLowerCase() !== "admin") {
+        navigate({ to: "/" });
+        return;
+      }
+      setAuthorizedForUi(true);
+    } catch {
+      navigate({ to: "/" });
+    }
+  }, [navigate]);
 
-  if (!mounted) return null;
-
+  if (!authorizedForUi) return null;
   return <UnifiedLayout portalType="admin" />;
 }

@@ -37,6 +37,13 @@ lms:
   jwt:
     issuer: ${JWT_ISSUER:enterprise-lms}
     secret: ${JWT_SECRET:replace-with-at-least-32-characters}
+  auth-state:
+    # Cached authoritative account-state lookup (tokenVersion / active /
+    # mustChangePassword). Rejects stale tokens after password change/reset
+    # and kills sessions of suspended users. Fail-closed by default.
+    user-service-url: ${SERVICES_USER:http://localhost:8081}
+    cache-seconds: ${LMS_AUTH_STATE_CACHE_SECONDS:15}
+    fail-open: ${LMS_AUTH_STATE_FAIL_OPEN:false}
 
 management:
   endpoints:

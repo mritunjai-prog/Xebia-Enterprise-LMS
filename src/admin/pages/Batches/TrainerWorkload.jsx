@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Users, BookOpen, GraduationCap, TrendingUp, Search, Building2, Clock,
@@ -131,13 +132,11 @@ export default function TrainerWorkload() {
               {/* Trainer Header with gradient */}
               <div className="relative bg-gradient-to-r from-[#6C1D5F] to-[#84117C] p-5 text-white">
                 <div className="flex items-center gap-4">
-                  {trainer.avatar ? (
-                    <img src={trainer.avatar} alt="" className="w-14 h-14 rounded-full border-2 border-white/30 object-cover" />
-                  ) : (
-                    <div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center text-white font-bold text-xl border-2 border-white/30">
-                      {trainer.name?.charAt(0) || "?"}
-                    </div>
-                  )}
+                  <UserAvatar
+                    name={trainer.name}
+                    src={trainer.avatar}
+                    className="w-14 h-14 rounded-full bg-white/20 text-white font-bold text-xl border-2 border-white/30"
+                  />
                   <div className="flex-1 min-w-0">
                     <p className="text-base font-bold truncate">{trainer.name}</p>
                     <p className="text-xs text-white/70 truncate">{trainer.email}</p>

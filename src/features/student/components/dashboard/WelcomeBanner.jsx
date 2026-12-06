@@ -1,5 +1,4 @@
 import { Badge } from "@/components/ui/badge";
-import { AuthService } from "@/services/api";
 import { useQuery } from "@tanstack/react-query";
 import { useLMS } from "@/context/LMSContext";
 
@@ -22,7 +21,7 @@ export function WelcomeBanner() {
       <div className="absolute -left-10 -bottom-10 w-40 h-40 bg-black/10 rounded-full blur-2xl pointer-events-none" />
       <div className="relative z-10 max-w-2xl">
         <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-          Welcome back, <span className="text-[#D3CCEC]">{name}</span>
+          Welcome, <span className="text-[#D3CCEC]">{name}</span>
         </h1>
         <p className="mt-1.5 text-white/80 text-xs sm:text-sm font-medium">
           Continue your learning journey and track your progress.

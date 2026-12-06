@@ -28,6 +28,7 @@ public class CategoryService {
     @Transactional
     public Category create(CategoryRequest request) {
         guard.requireTenant();
+        guard.requireAdmin();
         Category category = new Category();
         category.setTenantId(TenantContext.tenantId());
         category.setName(request.name());
@@ -48,6 +49,7 @@ public class CategoryService {
 
     @Transactional
     public Category update(java.util.UUID id, CategoryRequest request) {
+        guard.requireAdmin();
         Category category = get(id);
         category.setName(request.name());
         category.setSlug(request.slug());
@@ -60,6 +62,7 @@ public class CategoryService {
 
     @Transactional
     public void delete(java.util.UUID id) {
+        guard.requireAdmin();
         Category category = get(id);
         categories.delete(category);
     }

@@ -11,6 +11,7 @@ import java.util.List;
 @AllArgsConstructor
 public class Submission {
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
     
     private String assessmentId;
@@ -18,7 +19,7 @@ public class Submission {
     private String status; // in_progress, submitted
     private String startedAt;
     private String submittedAt;
-    private Integer score;
+    private Double score;
     private Integer percentage;
     private Integer timeTaken;
     private Boolean isEvaluated;

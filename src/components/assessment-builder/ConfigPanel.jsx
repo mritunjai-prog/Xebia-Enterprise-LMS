@@ -41,8 +41,6 @@ export const ConfigPanel = ({ config, setConfig }) => {
         (courses || []).forEach((c) => { courseLookup[c.id] = c.title; });
         setCourseMap(courseLookup);
 
-        // Get unique batchIds from allocations
-        const allocatedBatchIds = [...new Set((allocs || []).map((a) => a.batchId))];
         // Build a map of batchId -> allocated course names
         const batchCourseMap = {};
         (allocs || []).forEach((a) => {
@@ -53,10 +51,17 @@ export const ConfigPanel = ({ config, setConfig }) => {
           }
         });
 
-        // Filter batches to only allocated ones and attach course info
-        const myBatches = (batches || [])
-          .filter((b) => allocatedBatchIds.includes(b.id))
-          .map((b) => ({ ...b, allocatedCourses: batchCourseMap[b.id] || [] }));
+        // Include ALL trainer-visible batches (both owned and admin-allocated)
+        // so owned batches are never hidden when allocations also exist.
+        const myBatches = (batches || []).map((b) => ({
+          ...b,
+          allocatedCourses:
+            batchCourseMap[b.id] && batchCourseMap[b.id].length > 0
+              ? batchCourseMap[b.id]
+              : b.course
+                ? [b.course]
+                : [],
+        }));
 
         setAllocatedBatches(myBatches);
       } catch (e) {
@@ -85,7 +90,7 @@ export const ConfigPanel = ({ config, setConfig }) => {
     }
   };
 
-  const displayBatches = allocatedBatches.length > 0 ? allocatedBatches : batches;
+  const displayBatches = allocatedBatches.length > 0 ? allocatedBatches : batches || [];
 
   return (
     <div className="flex flex-col h-full w-full bg-white dark:bg-neutral-900 overflow-y-auto shrink-0 z-10">
@@ -140,21 +145,20 @@ export const ConfigPanel = ({ config, setConfig }) => {
                 className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#6C1D5F] text-neutral-900 dark:text-neutral-100"
               >
                 <option value="">Select Course...</option>
-                {allocatedBatches.length > 0 ? (
-                  [...new Set(allocatedBatches.flatMap((b) => b.allocatedCourses || []))].map((c, i) => (
-                    <option key={i} value={c}>{c}</option>
-                  ))
-                ) : (
-                  [...new Set(batches.map((b) => b.course).filter(Boolean))].map((c, i) => (
-                    <option key={i} value={c}>{c}</option>
-                  ))
-                )}
+                {[
+                  ...new Set([
+                    ...displayBatches.flatMap((b) => b.allocatedCourses || []),
+                    ...batches.map((b) => b.course).filter(Boolean),
+                    ...Object.values(courseMap),
+                  ].filter(Boolean)),
+                ].map((c, i) => (
+                  <option key={i} value={c}>{c}</option>
+                ))}
               </select>
             </div>
             <div className="relative">
               <label className="block text-xs font-bold text-neutral-800 dark:text-neutral-200 uppercase tracking-wider mb-2">
-                Batches {allocatedBatches.length > 0 && <span className="text-[#01AC9F] font-normal ml-1">(Allocated)</span>}
-                {allocatedBatches.length === 0 && <span className="text-neutral-400 font-normal ml-1">(All)</span>}
+                Batches <span className="text-[#01AC9F] font-normal ml-1">({displayBatches.length} available)</span>
               </label>
 
               <div
@@ -260,6 +264,7 @@ export const ConfigPanel = ({ config, setConfig }) => {
                 Select Type...
               </option>
               <option value="mcq">Single Choice (MCQ)</option>
+              <option value="mixed">Mixed question types</option>
               <option value="true_false">True / False</option>
               <option value="multiple_select">Multiple Choice (Multiple Select)</option>
               <option value="short_answer">Short Answer / Plain text</option>
@@ -286,15 +291,28 @@ export const ConfigPanel = ({ config, setConfig }) => {
             </div>
             <div>
               <label className="flex items-center gap-1 text-[10px] uppercase tracking-wider font-bold text-neutral-500 mb-1.5">
-                Duration <span className="text-destructive">*</span>
+                Duration (Mins) <span className="text-destructive">*</span>
               </label>
-              <input
-                type="number"
-                placeholder="Min"
-                value={config.duration}
-                onChange={(e) => setConfig((prev) => ({ ...prev, duration: e.target.value }))}
-                className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm focus:outline-none"
-              />
+              <div className="relative">
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="e.g. 30"
+                  value={config.duration}
+                  onChange={(e) => setConfig((prev) => ({ ...prev, duration: e.target.value }))}
+                  className="w-full pl-3 pr-11 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm focus:outline-none"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-neutral-400 pointer-events-none">
+                  mins
+                </span>
+              </div>
+              {Number(config.duration) >= 60 && (
+                <p className="mt-1 text-[10px] font-semibold text-neutral-400">
+                  = {Math.floor(Number(config.duration) / 60)} hr
+                  {Math.floor(Number(config.duration) / 60) > 1 ? "s" : ""}
+                  {Number(config.duration) % 60 > 0 ? ` ${Number(config.duration) % 60} mins` : ""}
+                </p>
+              )}
             </div>
             <div>
               <label className="flex items-center gap-1 text-[10px] uppercase tracking-wider font-bold text-neutral-500 mb-1.5">
@@ -545,7 +563,7 @@ export const ConfigPanel = ({ config, setConfig }) => {
                     </label>
                     <input
                       type="number"
-                      value={config.passingMarks || ""}
+                      value={config.passingMarks ?? ""}
                       onChange={(e) =>
                         setConfig((prev) => ({ ...prev, passingMarks: e.target.value }))
                       }

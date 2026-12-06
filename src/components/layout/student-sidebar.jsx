@@ -9,9 +9,9 @@ import {
   MessageSquare,
   LogOut,
 } from "lucide-react";
-import { studentProfile } from "@/features/student/mocks/dummy-data";
 import { clsx } from "clsx";
 import { useAppStore } from "@/admin/store/useAppStore";
+import { useLMS } from "@/context/LMSContext";
 import { useEffect } from "react";
 
 const navItems = [
@@ -28,8 +28,10 @@ export function StudentSidebar({ isMobileOpen, setIsMobileOpen, isSidebarCollaps
   const location = useLocation();
   const currentPath = location.pathname;
   const { setActiveSidebarItem } = useAppStore();
+  const { currentUser } = useLMS();
+  const displayName = currentUser?.name || "Student";
 
-  const initials = studentProfile.name
+  const initials = displayName
     .split(" ")
     .map((n) => n[0])
     .join("")
@@ -103,7 +105,7 @@ export function StudentSidebar({ isMobileOpen, setIsMobileOpen, isSidebarCollaps
         <div className="sidebar-user" style={{ textDecoration: "none" }}>
           <div className="user-avatar">{initials}</div>
           <div className="user-info">
-            <div className="user-name">{studentProfile.name}</div>
+            <div className="user-name">{displayName}</div>
           </div>
         </div>
         <button className="sidebar-user w-full text-left mt-1 border-none bg-transparent">

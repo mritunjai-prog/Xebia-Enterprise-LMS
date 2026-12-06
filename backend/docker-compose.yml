@@ -32,6 +32,9 @@ services:
     environment:
       SERVER_PORT: 8080
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
+      LMS_AUTH_STATE_CACHE_SECONDS: ${LMS_AUTH_STATE_CACHE_SECONDS:-15}
+      LMS_AUTH_STATE_FAIL_OPEN: ${LMS_AUTH_STATE_FAIL_OPEN:-false}
       REDIS_HOST: redis
       SERVICES_COURSE: http://course-service:8084
       SERVICES_USER: http://user-service:8081
@@ -55,6 +58,7 @@ services:
       DB_PASSWORD: lms
       REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
     ports:
       - "8084:8084"
     depends_on:
@@ -65,13 +69,24 @@ services:
     build:
       context: .
       dockerfile: user-service/Dockerfile
+    env_file:
+      - .env
     environment:
       SERVER_PORT: 8081
       DB_HOST: postgres
       DB_NAME: lms
       DB_USERNAME: lms
       DB_PASSWORD: lms
-      JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin@123456}
+      SEED_TRAINER_PASSWORD: ${SEED_TRAINER_PASSWORD:-Trainer@123456}
+      SEED_STUDENT_PASSWORD: ${SEED_STUDENT_PASSWORD:-Student@123456}
+      LMS_QUICK_ACCESS_ENABLED: ${LMS_QUICK_ACCESS_ENABLED:-true}
+      LMS_SUPPORT_EMAIL: ${LMS_SUPPORT_EMAIL:-admin@xebia.com}
+      SERVICES_BATCH: http://batch-service:8085
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
     ports:
       - "8081:8081"
     depends_on:
@@ -89,6 +104,7 @@ services:
       DB_USERNAME: lms
       DB_PASSWORD: lms
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
     ports:
       - "8085:8085"
     depends_on:
@@ -99,6 +115,8 @@ services:
     build:
       context: .
       dockerfile: assessment-service/Dockerfile
+    env_file:
+      - .env
     environment:
       SERVER_PORT: 8086
       DB_HOST: postgres
@@ -106,7 +124,11 @@ services:
       DB_USERNAME: lms
       DB_PASSWORD: lms
       REDIS_HOST: redis
+      SERVICES_BATCH: http://batch-service:8085
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+      JAVA_TOOL_OPTIONS: -Djava.net.preferIPv4Stack=true
     ports:
       - "8086:8086"
     depends_on:
@@ -126,6 +148,7 @@ services:
       DB_USERNAME: lms
       DB_PASSWORD: lms
       JWT_SECRET: ${JWT_SECRET:-replace-with-at-least-32-characters}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
     ports:
       - "8087:8087"
     depends_on:

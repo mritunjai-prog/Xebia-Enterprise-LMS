@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
   Download,
   Calendar,
@@ -217,10 +218,10 @@ function TrainingEffectiveness() {
             {topTeachers.length > 0 ? topTeachers.map((t) => (
               <div key={t.id} className="p-5 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-white/5 transition-colors cursor-pointer">
                 <div className="flex items-center gap-4">
-                  <img
-                    className="w-12 h-12 rounded-full object-cover shadow-sm"
-                    src={`https://i.pravatar.cc/150?u=${encodeURIComponent(t.name || t.id)}`}
-                    alt={t.name || "Trainer"}
+                  <UserAvatar
+                    name={t.name || "Trainer"}
+                    src={t.avatar}
+                    className="w-12 h-12 rounded-full shadow-sm bg-[#6C1D5F]/10 text-[#6C1D5F] font-bold text-sm"
                   />
                   <div>
                     <p className="text-sm font-bold text-gray-900 dark:text-white">

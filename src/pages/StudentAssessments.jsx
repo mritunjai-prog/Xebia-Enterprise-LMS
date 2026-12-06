@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 export const StudentAssessments = () => {
-  const { currentUser, assessments, submissions } = useLMS();
+  const { currentUser, assessments, submissions, batches } = useLMS();
   const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -31,13 +31,24 @@ export const StudentAssessments = () => {
   // Student specific submissions
   const studentSubmissions = submissions.filter((s) => s.studentId === currentUser.id);
 
-  // All assessments assigned to the student's batch(es)
+  // Merge batches from both currentUser.batches and LMS batches (resilient to refresh timing)
+  const effectiveBatchIds = [
+    ...new Set([
+      ...(currentUser.batches || []),
+      ...(batches || [])
+        .filter((b) => (b.students || []).includes(currentUser.id))
+        .map((b) => b.id),
+    ]),
+  ];
+
+  // All assessments assigned to the student's batch(es) or open globally
   const studentAssessments = assessments.filter((a) => {
-    return (
-      a.status === "published" &&
-      a.batches &&
-      a.batches.some((bId) => currentUser.batches?.includes(bId))
-    );
+    const isPublished = a.status === "published";
+    const isAssigned =
+      !a.batches ||
+      a.batches.length === 0 ||
+      a.batches.some((bId) => effectiveBatchIds.includes(bId));
+    return isPublished && isAssigned;
   });
 
   const now = new Date();
@@ -51,14 +62,16 @@ export const StudentAssessments = () => {
 
     let computedStatus = "Active";
 
-    const startDateTime = new Date(`${a.startDate}T${a.startTime || "00:00"}`);
+    const startDateTime = a.startDate
+      ? new Date(`${a.startDate}T${a.startTime || "00:00"}`)
+      : null;
     const endDateTime = a.endDate
       ? new Date(`${a.endDate}T${a.endTime || "23:59"}`)
       : new Date("2099-12-31");
 
     if (now > endDateTime) {
       computedStatus = "Completed";
-    } else if (now < startDateTime) {
+    } else if (startDateTime && now < startDateTime) {
       computedStatus = "Upcoming";
     } else if (completedSubs.length >= maxAttempts) {
       computedStatus = "Completed";

@@ -36,6 +36,7 @@ public class CourseService {
 
     @Transactional
     public Course create(CourseRequest request) {
+        guard.requireAdmin();
         guard.requireTenant();
         Course course = new Course();
         course.setTenantId(TenantContext.tenantId());
@@ -47,6 +48,7 @@ public class CourseService {
 
     @Transactional
     public Course update(UUID courseId, CourseRequest request) {
+        guard.requireAdmin();
         guard.requireTenant();
         Course course = courses.findById(courseId)
             .orElseThrow(() -> new RuntimeException("Course not found"));
@@ -58,6 +60,7 @@ public class CourseService {
 
     @Transactional
     public void delete(UUID courseId) {
+        guard.requireAdmin();
         guard.requireTenant();
         Course course = courses.findById(courseId)
             .orElseThrow(() -> new RuntimeException("Course not found"));
@@ -134,6 +137,7 @@ public class CourseService {
 
     @Transactional
     public CourseModule addModule(UUID courseId, ModuleRequest request) {
+        guard.requireAdmin();
         CourseModule module = new CourseModule();
         module.setTenantId(TenantContext.tenantId());
         module.setCourseId(courseId);
@@ -146,6 +150,7 @@ public class CourseService {
 
     @Transactional
     public CourseModule updateModule(UUID moduleId, ModuleRequest request) {
+        guard.requireAdmin();
         CourseModule module = modules.findById(moduleId)
             .orElseThrow(() -> new RuntimeException("Module not found"));
         module.setTitle(request.title());
@@ -157,6 +162,7 @@ public class CourseService {
 
     @Transactional
     public void deleteModule(UUID moduleId) {
+        guard.requireAdmin();
         // Delete all content items in all submodules first
         List<SubModule> subs = subModules.findByModuleIdOrderByPositionAsc(moduleId);
         subs.forEach(sub -> {
@@ -168,6 +174,7 @@ public class CourseService {
 
     @Transactional
     public SubModule addSubModule(UUID moduleId, SubModuleRequest request) {
+        guard.requireAdmin();
         SubModule subModule = new SubModule();
         subModule.setTenantId(TenantContext.tenantId());
         subModule.setModuleId(moduleId);
@@ -186,6 +193,7 @@ public class CourseService {
 
     @Transactional
     public SubModule updateSubModule(UUID subModuleId, SubModuleRequest request) {
+        guard.requireAdmin();
         SubModule subModule = subModules.findById(subModuleId)
             .orElseThrow(() -> new RuntimeException("SubModule not found"));
         subModule.setTitle(request.title());
@@ -203,6 +211,7 @@ public class CourseService {
 
     @Transactional
     public void deleteSubModule(UUID subModuleId) {
+        guard.requireAdmin();
         SubModule subModule = subModules.findById(subModuleId)
             .orElseThrow(() -> new RuntimeException("SubModule not found"));
         contentItems.findBySubModuleIdOrderByPositionAsc(subModuleId).forEach(contentItems::delete);
@@ -211,6 +220,7 @@ public class CourseService {
 
     @Transactional
     public ContentItem addContent(UUID courseId, ContentItemRequest request) {
+        guard.requireAdmin();
         ContentItem item = new ContentItem();
         item.setTenantId(TenantContext.tenantId());
         item.setCourseId(courseId);
@@ -225,6 +235,7 @@ public class CourseService {
 
     @Transactional
     public ContentItem updateContent(UUID contentId, ContentItemRequest request) {
+        guard.requireAdmin();
         ContentItem item = contentItems.findById(contentId)
             .orElseThrow(() -> new RuntimeException("Content not found"));
         item.setTitle(request.title());
@@ -236,6 +247,7 @@ public class CourseService {
 
     @Transactional
     public void deleteContent(UUID contentId) {
+        guard.requireAdmin();
         ContentItem item = contentItems.findById(contentId)
             .orElseThrow(() -> new RuntimeException("Content not found"));
         contentItems.delete(item);

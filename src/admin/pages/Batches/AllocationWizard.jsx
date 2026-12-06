@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Users, BookOpen, GraduationCap, CheckCircle, ArrowRight, ArrowLeft,
@@ -351,13 +352,11 @@ export default function AllocationWizard() {
                       )}
                     >
                       <div className="flex items-center gap-3">
-                        {batchCreatorTrainer.avatar ? (
-                          <img src={batchCreatorTrainer.avatar} alt="" className="w-10 h-10 rounded-full object-cover" />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-[#01AC9F]/20 flex items-center justify-center text-[#01AC9F] font-bold text-sm">
-                            {batchCreatorTrainer.name?.charAt(0) || "?"}
-                          </div>
-                        )}
+                        <UserAvatar
+                          name={batchCreatorTrainer.name}
+                          src={batchCreatorTrainer.avatar}
+                          className="w-10 h-10 rounded-full bg-[#01AC9F]/20 text-[#01AC9F] font-bold text-sm"
+                        />
                         <div>
                           <p className="text-sm font-bold text-gray-900 dark:text-white">{batchCreatorTrainer.name}</p>
                           <p className="text-xs text-gray-500">{batchCreatorTrainer.email}</p>

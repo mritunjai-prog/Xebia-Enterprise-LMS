@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { UnifiedLayout } from "@/components/layout/unified-layout";
 import { useLMS } from "@/context/LMSContext";
-import { useEffect, useState } from "react";
+import { getActiveToken } from "../services/api";
+import { useLayoutEffect, useState } from "react";
 
 export const Route = createFileRoute("/trainer")({
   component: TrainerLayout,
@@ -12,18 +13,30 @@ function TrainerLayout() {
   const navigate = useNavigate();
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
+  // useLayoutEffect (not useEffect): gate decided BEFORE first paint, so the
+  // `return null` first render never shows as a white flash after login.
+  useLayoutEffect(() => {
     setMounted(true);
   }, []);
 
-  useEffect(() => {
-    if (mounted && hydrated && (!currentUser || currentUser.role !== "teacher")) {
+  useLayoutEffect(() => {
+    if (!mounted) return;
+    if (
+      !currentUser ||
+      currentUser.role !== "teacher" ||
+      !getActiveToken()
+    ) {
       navigate({ to: "/", replace: true });
     }
   }, [mounted, hydrated, currentUser, navigate]);
 
-  if (!mounted || !hydrated || !currentUser || currentUser.role !== "teacher") {
-    return null; // Don't render layout while mounting/hydrating or redirecting
+  if (
+    !mounted ||
+    !currentUser ||
+    currentUser.role !== "teacher" ||
+    (typeof window !== "undefined" && !getActiveToken())
+  ) {
+    return null; // Don't render layout while mounting or redirecting
   }
 
   return <UnifiedLayout portalType="trainer" />;

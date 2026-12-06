@@ -12,8 +12,10 @@ import {
 import { useEffect } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { installImageFallback } from "../lib/image-placeholder";
 import "@/admin/index.css";
 import { LMSProvider } from "../context/LMSContext";
+import { BrandToaster } from "@/components/BrandToaster";
 import React from "react";
 
 function NotFoundComponent() {
@@ -193,13 +195,52 @@ function RootShell({ children }) {
   );
 }
 
+/**
+ * Listens for the `lms:session-expired` event dispatched by the api.js 401
+ * interceptor and performs a SOFT router navigation to the login page —
+ * a full `window.location.assign("/")` reload caused a white flash (and in
+ * sandboxed previews wiped the in-memory storage shim). Also clears the
+ * in-memory session so route guards can't render a stale portal.
+ */
+function SessionExpiryListener() {
+  const router = useRouter();
+  useEffect(() => {
+    const onExpired = () => {
+      // Soft client-side navigation only — no storage wipe here (localStorage
+      // is shared across tabs in real browsers; see api.js interceptor note).
+      if (router.state.location.pathname !== "/") {
+        router.navigate({ to: "/", replace: true });
+      }
+    };
+    window.addEventListener("lms:session-expired", onExpired);
+    return () => window.removeEventListener("lms:session-expired", onExpired);
+  }, [router]);
+  return null;
+}
+
+/**
+ * Global safety net for every <img>: failing images (offline, sandboxed
+ * preview with no network, dead seed URL) are swapped for a deterministic
+ * inline-SVG gradient placeholder instead of a broken-image icon. Avatars use
+ * <UserAvatar> and never reach this path.
+ */
+function ImageFallbackInstaller() {
+  useEffect(() => installImageFallback(), []);
+  return null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
       <LMSProvider>
+        <SessionExpiryListener />
+        <ImageFallbackInstaller />
         <Outlet />
+        {/* Global toast host — brand-styled, top-center, app-theme aware
+            (see components/BrandToaster.jsx + styles.css). */}
+        <BrandToaster />
       </LMSProvider>
     </QueryClientProvider>
   );

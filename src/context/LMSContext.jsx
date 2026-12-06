@@ -1,11 +1,17 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 
 import {
+  AuthService,
   UserService,
   BatchService,
   AssessmentService,
   SubmissionService,
   AllocationService,
+  NotificationService,
+  getActiveSession,
+  getActiveToken,
+  setActiveSession,
+  setActiveToken,
 } from "../services/api";
 import {
   DEFAULT_ADMIN,
@@ -35,7 +41,20 @@ export const LMSProvider = ({ children }) => {
   const [notifications, setNotifications] = useState([]);
   const [hydrated, setHydrated] = useState(false);
 
-  // Hydrate from localStorage after mount or initialize with default seed data
+  // Assessments are cached per viewer role: students receive an answer-key-
+  // stripped view, so a shared cache key would leak a student's stripped copy
+  // into a trainer/admin session (breaking grading) or vice versa.
+  const assessmentCacheKey = () => {
+    const s = typeof window !== "undefined" ? getActiveSession() : null;
+    return s?.role ? `lms_assessments_${s.role}` : "lms_assessments";
+  };
+
+  // Auth-gated data loading: workspace data is fetched ONLY after a session
+  // exists, and re-fetched whenever the signed-in user changes (login).
+  // Bumping dataVersion after login triggers the effect below.
+  const [dataVersion, setDataVersion] = React.useState(0);
+
+  // Hydrate from localStorage after mount to avoid SSR hydration mismatch
   useEffect(() => {
     ensureSeedVersion();
     const load = (key, fallback = []) => {
@@ -46,52 +65,22 @@ export const LMSProvider = ({ children }) => {
         return Array.isArray(parsed) && parsed.length > 0 ? parsed : fallback;
       } catch { return fallback; }
     };
-    const initialTeachers = load("lms_teachers", DEFAULT_TEACHERS);
-    const initialBatches = load("lms_batches", DEFAULT_BATCHES);
-    const initialStudents = load("lms_students", DEFAULT_STUDENTS);
-    const initialAssessments = load("lms_assessments", DEFAULT_ASSESSMENTS);
-    const initialSubmissions = load("lms_submissions", DEFAULT_SUBMISSIONS);
-    const initialCodingSubs = load("codingSubmissions", DEFAULT_CODING_SUBMISSIONS);
-    const initialLeaderboard = load("codingLeaderboard", DEFAULT_CODING_LEADERBOARD);
-    const initialNotifs = load("notifications", DEFAULT_NOTIFICATIONS);
-
-    setTeachers(initialTeachers);
-    setBatches(initialBatches);
-    setStudents(initialStudents);
-    setAssessments(initialAssessments);
-    setSubmissions(initialSubmissions);
-    setCodingSubmissions(initialCodingSubs);
-    setCodingLeaderboard(initialLeaderboard);
-    setNotifications(initialNotifs);
-
-    try {
-      const savedSession = localStorage.getItem("session");
-      if (savedSession) {
-        setCurrentUser(JSON.parse(savedSession));
-      }
-      const savedTheme = localStorage.getItem("lms_theme");
-      if (savedTheme === "dark" || savedTheme === "light") {
-        setTheme(savedTheme);
-      } else {
-        const savedSettings = localStorage.getItem("settings");
-        if (savedSettings) {
-          const parsed = JSON.parse(savedSettings);
-          if (parsed?.theme) setTheme(parsed.theme);
-        }
-      }
-    } catch { /* ignore invalid JSON */ }
-
-    try {
-      if (!localStorage.getItem("lms_teachers")) localStorage.setItem("lms_teachers", JSON.stringify(initialTeachers));
-      if (!localStorage.getItem("lms_batches")) localStorage.setItem("lms_batches", JSON.stringify(initialBatches));
-      if (!localStorage.getItem("lms_students")) localStorage.setItem("lms_students", JSON.stringify(initialStudents));
-      if (!localStorage.getItem("lms_assessments")) localStorage.setItem("lms_assessments", JSON.stringify(initialAssessments));
-      if (!localStorage.getItem("lms_submissions")) localStorage.setItem("lms_submissions", JSON.stringify(initialSubmissions));
-    } catch (e) { /* quota exceeded is fine */ }
-    setHydrated(true);
+    setTeachers(load("lms_teachers"));
+    setBatches(load("lms_batches"));
+    setStudents(load("lms_students"));
+    setAssessments(load(assessmentCacheKey()));
+    setSubmissions(load("lms_submissions"));
+    setCodingSubmissions(load("codingSubmissions"));
+    setCodingLeaderboard(load("codingLeaderboard"));
+    setNotifications(load("notifications"));
   }, []);
 
   useEffect(() => {
+    // NO pre-login fetching: without a session token the workspace endpoints
+    // would 401 at the gateway and leak nothing — but also load nothing.
+    // The login page uses the public demo-accounts endpoint instead.
+    const token = typeof window !== "undefined" ? getActiveToken() : null;
+    if (!token) return;
     const fetchBackendData = async () => {
       try {
         let users = await UserService.getUsers();
@@ -115,41 +104,87 @@ export const LMSProvider = ({ children }) => {
           if (studentList.length > 0) setStudents(studentList);
           if (b.length > 0) setBatches(b);
 
-          setCurrentUser((prev) => {
-            if (!prev) return prev;
-            const updated = enrichedUsers.find((u) => u.id === prev.id);
-            return updated || prev;
-          });
+        const teacherList = enrichedUsers.filter((u) => u.role === "teacher");
+        const studentList = enrichedUsers.filter((u) => u.role === "student");
+        setTeachers(teacherList);
+        setStudents(studentList);
+        setBatches(b);
+
+        // Load notifications from the backend (falls back to the local cache
+        // copy below if the service is unreachable).
+        try {
+          const n = await NotificationService.getAll();
+          if (Array.isArray(n)) setNotifications(n);
+        } catch (e) {
+          console.error("Failed to load notifications from backend:", e);
         }
 
-        let a = await AssessmentService.getAssessments();
-        if (Array.isArray(a) && a.length > 0) setAssessments(a);
+        // Cache to localStorage for instant login page load
+        try {
+          localStorage.setItem("lms_teachers", JSON.stringify(teacherList));
+          localStorage.setItem("lms_students", JSON.stringify(studentList));
+          localStorage.setItem("lms_batches", JSON.stringify(b));
+        } catch (e) { /* quota exceeded is fine */ }
+
+        setCurrentUser((prev) => {
+          if (!prev) return prev;
+          const updated = enrichedUsers.find((u) => u.id === prev.id);
+          if (updated) return updated;
+          // Only clear the session when the directory is authoritative
+          // (non-empty) and the user is truly gone (e.g. after a DB wipe).
+          // An empty or partial list (fetch race / backend hiccup) must NOT
+          // log out a live user — that caused post-login flash-outs.
+          return enrichedUsers.length === 0 ? prev : null;
+        });
+
+        // Students load the answer-key-stripped view; trainers/admins keep the
+        // full payload (builder editing + evaluation need correctAnswer).
+        const viewerRole = getActiveSession()?.role || currentUser?.role;
+        let a =
+          viewerRole === "student"
+            ? await AssessmentService.getAssessmentsForStudents()
+            : await AssessmentService.getAssessments();
+        if (!Array.isArray(a)) a = [];
+        setAssessments(a);
 
         let s = await SubmissionService.getSubmissions();
-        if (Array.isArray(s) && s.length > 0) {
-          setSubmissions((current) => {
-            const localInProgress = current.filter(
-              (sub) => sub.status === "in_progress" && !s.some((fetched) => fetched.id === sub.id),
-            );
-            return [...s, ...localInProgress];
-          });
-        }
+        if (!Array.isArray(s)) s = [];
+        setSubmissions((current) => {
+          const localInProgress = current.filter(
+            (sub) => sub.status === "in_progress" && !s.some((fetched) => fetched.id === sub.id),
+          );
+          const merged = [...s, ...localInProgress];
+          try {
+            localStorage.setItem(assessmentCacheKey(), JSON.stringify(a));
+            localStorage.setItem("lms_submissions", JSON.stringify(merged));
+          } catch (e) { /* quota exceeded is fine */ }
+          return merged;
+        });
       } catch (err) {
         console.warn("Backend connection offline, using persistent local enterprise state.", err);
       }
     };
     fetchBackendData();
-  }, []);
+  }, [dataVersion]);
 
-  // Initialize matching SSR; hydrate session & theme in useEffect after mount to prevent hydration mismatches
-  const [currentUser, setCurrentUser] = useState(null);
-  const [theme, setTheme] = useState("light");
+  const [currentUser, setCurrentUser] = useState(() => {
+    return typeof window !== "undefined" ? getActiveSession() : null;
+  });
 
-  // Write updates to LocalStorage when states change
+  const [theme, setTheme] = useState(() => {
+    const data = typeof window !== "undefined" ? localStorage.getItem("settings") : null;
+    if (data) {
+      const parsed = JSON.parse(data);
+      if (parsed.theme) return parsed.theme;
+    }
+    return "light";
+  });
+
+  // Write updates to tab + shared storage when states change
   useEffect(() => {
     if (!hydrated) return;
     if (currentUser) {
-      localStorage.setItem("session", JSON.stringify(currentUser));
+      setActiveSession(currentUser);
     }
   }, [currentUser, hydrated]);
 
@@ -259,12 +294,30 @@ export const LMSProvider = ({ children }) => {
     localStorage.setItem("notifications", JSON.stringify(notifications));
   }, [notifications, hydrated]);
 
+  // Mirror the notifications list to the backend so read state and new
+  // notifications survive across browsers/devices. Skipped on mount (the
+  // initial load above is authoritative); failures fall back to the
+  // localStorage cache without blocking the UI.
+  const notificationsSyncedOnce = React.useRef(false);
+  useEffect(() => {
+    if (!notificationsSyncedOnce.current) {
+      notificationsSyncedOnce.current = true;
+      return;
+    }
+    // Auth-gated: never call the backend notifications endpoint pre-login.
+    const token = typeof window !== "undefined" ? getActiveToken() : null;
+    if (!token) return;
+    NotificationService.sync(notifications).catch((e) =>
+      console.error("Failed to sync notifications to backend:", e),
+    );
+  }, [notifications]);
+
   useEffect(() => {
     if (!hydrated) return;
     if (currentUser) {
-      localStorage.setItem("session", JSON.stringify(currentUser));
+      setActiveSession(currentUser);
     } else {
-      localStorage.removeItem("session");
+      setActiveSession(null);
     }
   }, [currentUser, hydrated]);
 
@@ -295,30 +348,40 @@ export const LMSProvider = ({ children }) => {
     setNotifications((prev) => [newNotif, ...prev]);
   };
 
-  // Fake Auth — checks in-memory state first, falls back to default seeds
-  const login = (email, role) => {
-    const cleanEmail = email.trim().toLowerCase();
-    if (role === "teacher") {
-      const match =
-        teachers.find((t) => t.email.toLowerCase() === cleanEmail) ||
-        DEFAULT_TEACHERS.find((t) => t.email.toLowerCase() === cleanEmail);
-      if (match) {
-        setCurrentUser(match);
-        return true;
-      }
-    } else {
-      const match =
-        students.find((s) => s.email.toLowerCase() === cleanEmail) ||
-        DEFAULT_STUDENTS.find((s) => s.email.toLowerCase() === cleanEmail);
-      if (match) {
-        setCurrentUser(match);
-        return true;
-      }
+  const login = async (email, password, portalRole) => {
+    // portalRole = the selected login tab; the backend validates the account
+    // against it (a Student cannot sign in through the Admin portal).
+    const result = await AuthService.login(email, password, portalRole);
+    const { token, mustChangePassword, justRecovered, ...user } = result;
+    if (!token || !user.id || !user.role) {
+      throw new Error("The authentication service returned an invalid response");
     }
-    return false;
+    setActiveToken(token);
+    setActiveSession({ ...user, mustChangePassword: !!mustChangePassword });
+    // Temporary-password policy: login is never blocked and the portal is
+    // never gated — changing the password is the user's choice (Settings ->
+    // Security & Password). Clear any legacy forced-change flag.
+    localStorage.removeItem("lms_mcp");
+    // One-shot marker for the portal's post-login popup (temporary password
+    // and/or recovery-code login). PostLoginPasswordPopup reads + clears it.
+    if (mustChangePassword || justRecovered) {
+      sessionStorage.setItem(
+        "lms_pw_popup",
+        JSON.stringify({ temp: !!mustChangePassword, recovered: !!justRecovered }),
+      );
+    } else {
+      sessionStorage.removeItem("lms_pw_popup");
+    }
+    setCurrentUser(user);
+    // Workspace data loads only now — authenticated for the first time.
+    setDataVersion((v) => v + 1);
+    return { ...user, mustChangePassword: !!mustChangePassword, justRecovered: !!justRecovered };
   };
 
   const logout = () => {
+    setActiveToken(null);
+    setActiveSession(null);
+    localStorage.removeItem("lms_mcp");
     setCurrentUser(null);
   };
 
@@ -349,6 +412,7 @@ export const LMSProvider = ({ children }) => {
     try {
       const savedBatch = await BatchService.createBatch(newBatch);
       setBatches((prev) => [...prev, savedBatch]);
+      setDataVersion((v) => v + 1);
       addNotification(
         "New Batch Created",
         `Batch ${name} for course "${course}" has been established.`,
@@ -395,11 +459,18 @@ export const LMSProvider = ({ children }) => {
       }),
     );
 
-    // Persist to backend so it survives page refresh
+    // Persist to backend so it survives page refresh and shows across portals
     try {
-      await BatchService.updateBatch(id, updatedBatch);
+      const saved = await BatchService.updateBatch(id, updatedBatch);
+      if (saved && saved.id) {
+        setBatches((prev) => prev.map((b) => (b.id === saved.id ? saved : b)));
+      }
+      setDataVersion((v) => v + 1);
+      return saved;
     } catch (err) {
       console.error("Failed to persist batch update to backend:", err);
+      setDataVersion((v) => v + 1);
+      throw err;
     }
   };
 
@@ -516,7 +587,8 @@ export const LMSProvider = ({ children }) => {
       return savedAssessment;
     } catch (err) {
       console.error(err);
-      throw err;
+      // Preserve the backend's validation message (400 body) for the builder UI
+      throw new Error(err?.message || "Failed to save assessment");
     }
   };
 
@@ -559,7 +631,7 @@ export const LMSProvider = ({ children }) => {
       return res;
     } catch (err) {
       console.error(err);
-      throw err;
+      throw new Error(err?.message || "Failed to update assessment");
     }
   };
 
@@ -574,18 +646,32 @@ export const LMSProvider = ({ children }) => {
     }
   };
 
-  const duplicateAssessment = (id) => {
+  const duplicateAssessment = async (id) => {
     const original = assessments.find((a) => a.id === id);
     if (!original) return;
 
+    // Questions MUST have their ids stripped: they are @OneToMany rows keyed by
+    // assessment_id, so saving a copy that reuses the original's question ids
+    // would re-parent (steal) the original's questions into the duplicate.
     const duplicated = {
       ...original,
-      id: `A-${Date.now()}`,
+      id: undefined,
       title: `${original.title} (Copy)`,
       status: "draft", // defaults to draft
       createdAt: new Date().toISOString().split("T")[0],
+      questions: (original.questions || []).map(({ id: _qid, ...q }) => q),
     };
-    setAssessments((prev) => [duplicated, ...prev]);
+
+    // Persist the copy as a real draft (previously local-state only: it
+    // vanished on refresh). Server response gives canonical ids.
+    try {
+      const saved = await AssessmentService.createAssessment(duplicated);
+      setAssessments((prev) => [saved, ...prev]);
+      return saved;
+    } catch (err) {
+      console.error(err);
+      throw new Error(err?.message || "Failed to duplicate assessment");
+    }
   };
 
   const archiveAssessment = (id) => {
@@ -597,7 +683,7 @@ export const LMSProvider = ({ children }) => {
   };
 
   // Student Assessment Taking
-  const startAssessment = (assessmentId, studentId) => {
+  const startAssessment = async (assessmentId, studentId) => {
     // Check if there is already an in_progress submission
     const existing = submissions.find(
       (s) => s.assessmentId === assessmentId && s.studentId === studentId,
@@ -620,12 +706,23 @@ export const LMSProvider = ({ children }) => {
       isEvaluated: false,
     };
 
-    setSubmissions((prev) => [newSub, ...prev]);
-    SubmissionService.createSubmission(newSub).catch(console.error);
-    return newSub;
+    // Await the in_progress row so a later submit PUT always finds it;
+    // surface failures instead of silently continuing (caller can retry).
+    try {
+      const created = await SubmissionService.createSubmission(newSub);
+      const finalSub =
+        created && created.id
+          ? { ...newSub, ...created, answers: created.answers || newSub.answers }
+          : newSub;
+      setSubmissions((prev) => [finalSub, ...prev]);
+      return finalSub;
+    } catch (err) {
+      console.error("Failed to create submission record:", err);
+      throw new Error("Could not start the attempt — the server is unreachable. Please retry.");
+    }
   };
 
-  const submitAssessment = (submissionId, answers) => {
+  const submitAssessment = async (submissionId, answers) => {
     const index = submissions.findIndex((s) => s.id === submissionId);
     if (index === -1) return null;
 
@@ -674,9 +771,20 @@ export const LMSProvider = ({ children }) => {
             ansObj.marksAwarded = -penalty;
             score -= penalty;
           }
-        } else if (q.type === "multi_select") {
+        } else if (q.type === "multi_select" || q.type === "multiple_select") {
+          const rawMulti =
+            q.correctAnswer !== undefined && q.correctAnswer !== null && q.correctAnswer !== ""
+              ? q.correctAnswer
+              : q.correctAnswers;
+          const rawCorrect = Array.isArray(rawMulti)
+            ? rawMulti
+            : String(rawMulti || "").split(",").map((s) => s.trim()).filter(Boolean);
           const correctSet = new Set(
-            (q.correctAnswer || []).map((s) => String(s).trim().toLowerCase()),
+            rawCorrect.map((s) => {
+              const value = String(s).trim();
+              const resolved = q.options && /^\d+$/.test(value) ? q.options[Number(value)] : value;
+              return String(resolved ?? "").trim().toLowerCase();
+            }),
           );
           const providedSet = new Set(
             (ansObj.answer || []).map((s) => {
@@ -687,6 +795,7 @@ export const LMSProvider = ({ children }) => {
             }),
           );
           const match =
+            correctSet.size > 0 &&
             correctSet.size === providedSet.size &&
             [...correctSet].every((val) => providedSet.has(val));
           if (match) {
@@ -697,19 +806,37 @@ export const LMSProvider = ({ children }) => {
             ansObj.marksAwarded = -penalty;
             score -= penalty;
           }
+        } else if (q.type === "coding") {
+          const codingVal =
+            typeof ansObj.answer === "string" && ansObj.answer.trim().startsWith("{")
+              ? (() => { try { return JSON.parse(ansObj.answer); } catch { return null; } })()
+              : ansObj.answer;
+          if (codingVal && typeof codingVal === "object" && typeof codingVal.score === "number") {
+            const clamped = Math.max(0, Math.min(q.marks || 0, codingVal.score));
+            ansObj.marksAwarded = clamped;
+            score += clamped;
+          }
         }
       }
     });
 
     const needsManualGrading =
       asObj.manualGrade ||
-      asObj.questions.some((q) =>
-        ["short_answer", "paragraph", "file_upload", "coding", "assignment"].includes(q.type),
-      );
+      asObj.questions.some((q) => {
+        if (["short_answer", "paragraph", "file_upload", "assignment"].includes(q.type)) return true;
+        if (q.type === "coding") {
+          const ansObj = submissionAnswers.find((sa) => sa.questionId === q.id);
+          const status = String(ansObj?.answer?.status || "").toLowerCase();
+          return !["accepted", "partially accepted", "wrong answer", "compilation error", "no submission"].includes(status);
+        }
+        return false;
+      });
     isEvaluated = !needsManualGrading;
 
-    const totalMarks = asObj.marks || asObj.totalMarks || 100;
-    const percentage = totalMarks > 0 ? Math.round((score / totalMarks) * 100) : 0;
+    // Floor matches the backend's integer percentage semantics (int division),
+    // so the score shown right after submit equals the score after refresh.
+    const percentage =
+      asObj.marks > 0 ? Math.floor((score / asObj.marks) * 100) : 0;
     const startedTime = sub.startedAt ? new Date(sub.startedAt).getTime() : Date.now();
     const timeTakenSecs = Math.max(1, Math.round((Date.now() - startedTime) / 1000));
 
@@ -724,37 +851,53 @@ export const LMSProvider = ({ children }) => {
       isEvaluated,
     };
 
-    // Make the API call OUTSIDE the setSubmissions updater function!
-    SubmissionService.updateSubmission(finalSubmission.id, finalSubmission).catch(console.error);
+    // Persist FIRST — the caller only reports success when the server has it.
+    // Students finalize their attempt via POST /v1/submissions/{id}/submit
+    // (server auto-grades objective questions since student views strip keys).
+    let persistedSubmission = finalSubmission;
+    try {
+      const saved = await SubmissionService.submitSubmission(finalSubmission.id, finalSubmission);
+      if (saved && saved.id) persistedSubmission = saved;
+    } catch (err) {
+      console.error("Submission submit failed, attempting create fallback:", err);
+      try {
+        const saved = await SubmissionService.createSubmission(finalSubmission);
+        if (saved && saved.id) persistedSubmission = saved;
+      } catch (err2) {
+        throw new Error(
+          "Your answers are kept on this page, but the server could not save them. Use Retry to submit again.",
+        );
+      }
+    }
 
     setSubmissions((currentSubs) => {
       const idx = currentSubs.findIndex((s) => s.id === submissionId);
-      if (idx === -1) return currentSubs;
+      if (idx === -1) return [persistedSubmission, ...currentSubs];
       const newSubs = [...currentSubs];
-      newSubs[idx] = finalSubmission;
+      newSubs[idx] = persistedSubmission;
       return newSubs;
     });
 
     // Notify teacher of a new submission
     if (asObj) {
-      const stud = students.find((s) => s.id === finalSubmission?.studentId);
+      const stud = students.find((s) => s.id === persistedSubmission?.studentId);
       addNotification(
         "Assessment Submitted",
-        `${stud?.name || "A student"} completed "${asObj.title}". ${asObj.manualGrade ? "Requires manual evaluation." : `Score: ${finalSubmission?.score}/${asObj.marks}`}`,
+        `${stud?.name || "A student"} completed "${asObj.title}". ${asObj.manualGrade ? "Requires manual evaluation." : `Score: ${persistedSubmission?.score}/${asObj.marks}`}`,
         "system",
         asObj.createdBy,
       );
     }
 
     // Sync individual student stats if autoGraded
-    if (asObj?.autoGrade && finalSubmission) {
+    if (asObj?.autoGrade && persistedSubmission) {
       setStudents((prevStudents) =>
         prevStudents.map((s) => {
-          if (s.id === finalSubmission?.studentId) {
+          if (s.id === persistedSubmission?.studentId) {
             const completedCount = (s.assessmentsCompleted || 0) + 1;
             const currentAvg = s.averageScore || 80;
             const newAvg = Math.round(
-              (currentAvg * (completedCount - 1) + (finalSubmission?.percentage || 0)) /
+              (currentAvg * (completedCount - 1) + (persistedSubmission?.percentage || 0)) /
                 completedCount,
             );
             return {
@@ -768,56 +911,90 @@ export const LMSProvider = ({ children }) => {
       );
     }
 
-    return finalSubmission || {};
+    return persistedSubmission || {};
   };
 
   // Teacher manual evaluation
-  const evaluateSubmission = (submissionId, questionMarks, questionRemarks, overallRemarks) => {
+  const evaluateSubmission = async (submissionId, questionMarks, questionRemarks, overallRemarks) => {
     let finalStudentId = "";
     let finalPercentage = 0;
     let asTitle = "";
+    let updatedSubmission = null;
 
-    setSubmissions((prev) =>
-      prev.map((sub) => {
-        if (sub.id === submissionId) {
-          const asObj = assessments.find((a) => a.id === sub.assessmentId);
-          asTitle = asObj?.title || "Assessment";
-          if (!asObj) return sub;
+    const updatedSubmissions = submissions.map((sub) => {
+      if (sub.id !== submissionId) return sub;
 
-          const updatedAnswers = sub.answers.map((ans) => {
-            const qId = ans.questionId;
-            const q = asObj.questions.find((quest) => quest.id === qId);
-            return {
-              ...ans,
-              marksAwarded:
-                questionMarks[qId] !== undefined ? questionMarks[qId] : ans.marksAwarded || 0,
-              remarks:
-                questionRemarks[qId] !== undefined ? questionRemarks[qId] : ans.remarks || "",
-              isReviewed: true,
-            };
+      const asObj = assessments.find((a) => a.id === sub.assessmentId);
+      asTitle = asObj?.title || "Assessment";
+      if (!asObj) return sub;
+
+      const existingByQId = new Map((sub.answers || []).map((ans) => [ans.questionId, ans]));
+      const mergedQuestions = asObj.questions || [];
+      const updatedAnswers = mergedQuestions.map((q) => {
+        const qId = q.id;
+        const existing = existingByQId.get(qId);
+        const rawMark = questionMarks[qId] !== undefined ? Number(questionMarks[qId]) : Number(existing?.marksAwarded ?? 0);
+        return {
+          ...(existing || { questionId: qId, answer: "" }),
+          questionId: qId,
+          marksAwarded: Number.isFinite(rawMark) ? rawMark : 0,
+          remarks:
+            questionRemarks[qId] !== undefined ? questionRemarks[qId] : existing?.remarks || "",
+          isReviewed: true,
+        };
+      });
+      // Preserve any extra answer rows whose questionId isn't in asObj.questions
+      (sub.answers || []).forEach((ans) => {
+        if (!mergedQuestions.some((q) => q.id === ans.questionId)) {
+          const qId = ans.questionId;
+          const rawMark = questionMarks[qId] !== undefined ? Number(questionMarks[qId]) : Number(ans.marksAwarded ?? 0);
+          updatedAnswers.push({
+            ...ans,
+            marksAwarded: Number.isFinite(rawMark) ? rawMark : 0,
+            remarks: questionRemarks[qId] !== undefined ? questionRemarks[qId] : ans.remarks || "",
+            isReviewed: true,
           });
-
-          // Sum total manual + auto scores
-          const totalScore = updatedAnswers.reduce((sum, ans) => sum + (ans.marksAwarded || 0), 0);
-          const totalMarks = asObj.marks || asObj.totalMarks || 100;
-          const percentage = totalMarks > 0 ? Math.round((totalScore / totalMarks) * 100) : 0;
-
-          finalStudentId = sub.studentId;
-          finalPercentage = percentage;
-
-          return {
-            ...sub,
-            answers: updatedAnswers,
-            score: totalScore,
-            percentage,
-            isEvaluated: true,
-            remarks: overallRemarks,
-            evaluatedBy: currentUser?.id || "T1",
-          };
         }
-        return sub;
-      }),
-    );
+      });
+
+      // Sum total manual + auto scores
+      const totalScore = updatedAnswers.reduce((sum, ans) => sum + (ans.marksAwarded || 0), 0);
+      const percentage = asObj.marks > 0 ? Math.round((totalScore / asObj.marks) * 100) : 0;
+
+      finalStudentId = sub.studentId;
+      finalPercentage = percentage;
+
+      updatedSubmission = {
+        ...sub,
+        answers: updatedAnswers,
+        score: totalScore,
+        percentage,
+        isEvaluated: true,
+        remarks: overallRemarks,
+        evaluatedBy: currentUser?.id || "T1",
+      };
+      return updatedSubmission;
+    });
+
+    setSubmissions(updatedSubmissions);
+
+    // Persist the grading to the backend so it survives a page refresh
+    if (updatedSubmission) {
+      try {
+        const saved = await SubmissionService.updateSubmission(
+          updatedSubmission.id,
+          updatedSubmission,
+        );
+        if (saved && saved.id) {
+          setSubmissions((prev) =>
+            prev.map((s) => (s.id === saved.id ? { ...s, ...saved } : s)),
+          );
+        }
+      } catch (err) {
+        console.error("Failed to save grading to backend:", err);
+        throw err;
+      }
+    }
 
     // Update student performance averages
     if (finalStudentId) {
@@ -857,9 +1034,25 @@ export const LMSProvider = ({ children }) => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   };
 
-  const updateProfile = (updatedUser) => {
+  const updateProfile = async (updatedUser) => {
     if (!currentUser) return;
     const merged = { ...currentUser, ...updatedUser };
+
+    // Persist to the users table first — no more localStorage-only edits.
+    if (merged.id) {
+      try {
+        await UserService.updateUser(merged.id, {
+          name: merged.name,
+          email: merged.email,
+          avatar: merged.avatar,
+          department: merged.department,
+        });
+      } catch (err) {
+        console.error("Failed to persist profile update to backend:", err);
+        throw new Error("Profile could not be saved to the server. Please try again.");
+      }
+    }
+
     setCurrentUser(merged);
 
     if (merged.role === "teacher") {

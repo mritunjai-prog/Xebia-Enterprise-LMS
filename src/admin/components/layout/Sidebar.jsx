@@ -19,6 +19,7 @@ import {
   BarChart,
 } from "lucide-react";
 import { useAppStore } from "../../store/useAppStore";
+import { setActiveSession, setActiveToken } from "@/services/api";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import logoPurple from "../../../assets/logo-purple.png";
 import logoWhite from "../../../assets/logo-white.png";
@@ -259,7 +260,8 @@ export function Sidebar({ isMobileOpen, setIsMobileOpen }) {
         <div className="sidebar-footer mt-auto">
           <div
             onClick={() => {
-              localStorage.removeItem("lms_token");
+              setActiveToken(null);
+              setActiveSession(null);
               window.close();
             }}
             className="sidebar-user"
@@ -276,7 +278,7 @@ export function Sidebar({ isMobileOpen, setIsMobileOpen }) {
               )}
             </div>
             <div className="user-info">
-              <div className="user-name">{adminProfile?.name || "Admin User"}</div>
+              <div className="user-name">{adminProfile?.name || "Admin"}</div>
               <div className="user-role">{adminProfile?.email || "admin@xebia.com"}</div>
             </div>
           </div>
