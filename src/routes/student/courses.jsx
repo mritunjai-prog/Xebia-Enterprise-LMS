@@ -384,15 +384,17 @@ function MyCourses() {
     enabled: enrolledCourses.length > 0,
   });
 
-  const courses = allCourses.map((course) => {
-    const enrolled = enrolledCourses.find((e) => String(e.id) === String(course.id));
-    const realProgress = enrolled ? (progressMap?.[String(course.id)] ?? 0) : 0;
-    return {
-      ...course,
-      progress: realProgress || enrolled?.progress || course.progress || 0,
-      isEnrolled: !!enrolled,
-    };
-  });
+  const courses = allCourses
+    .filter((course) => course.published !== false)
+    .map((course) => {
+      const enrolled = enrolledCourses.find((e) => String(e.id) === String(course.id));
+      const realProgress = enrolled ? (progressMap?.[String(course.id)] ?? 0) : 0;
+      return {
+        ...course,
+        progress: realProgress || enrolled?.progress || course.progress || 0,
+        isEnrolled: !!enrolled,
+      };
+    });
 
   if (loading) {
     return (
@@ -608,12 +610,17 @@ function MyCourses() {
 
   const CourseGrid = ({ items }) => {
     if (items.length === 0) {
+      const hasAnyAssigned = courses.length > 0;
       return (
         <div className="flex flex-col items-center justify-center py-16 px-6 text-center bg-card rounded-2xl border border-border shadow-sm">
           <BookOpen className="w-12 h-12 mb-4 text-gray-200 dark:text-gray-700" />
-          <p className="text-lg font-bold text-foreground mb-1">No courses found</p>
+          <p className="text-lg font-bold text-foreground mb-1">
+            {hasAnyAssigned ? "No courses found" : "No courses assigned yet"}
+          </p>
           <p className="text-sm text-gray-400 dark:text-gray-500">
-            Try adjusting your search filters.
+            {hasAnyAssigned
+              ? "Try adjusting your search filters."
+              : "Courses assigned to your enrolled batches will appear here."}
           </p>
         </div>
       );
@@ -777,7 +784,7 @@ function MyCourses() {
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {[
-          { label: "Enrolled Courses", value: courses.filter((c) => c.isEnrolled).length, sub: "Total enrollments", icon: BookOpen, bg: "bg-[#6C1D5F]/10", color: "text-[#6C1D5F]" },
+          { label: "Assigned Courses", value: courses.length, sub: "From your batches", icon: BookOpen, bg: "bg-[#6C1D5F]/10", color: "text-[#6C1D5F]" },
           { label: "In Progress", value: inProgress.length, sub: "Ongoing courses", icon: PlayCircle, bg: "bg-[#FF6200]/10", color: "text-[#FF6200]" },
           { label: "Completed", value: completed.length, sub: "Finished courses", icon: Award, bg: "bg-[#01AC9F]/10", color: "text-[#01AC9F]" },
         ].map((kpi, i) => (
