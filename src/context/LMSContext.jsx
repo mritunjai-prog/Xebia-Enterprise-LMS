@@ -7,6 +7,17 @@ import {
   SubmissionService,
   AllocationService,
 } from "../services/api";
+import {
+  DEFAULT_ADMIN,
+  DEFAULT_TEACHERS,
+  DEFAULT_STUDENTS,
+  DEFAULT_BATCHES,
+  DEFAULT_ASSESSMENTS,
+  DEFAULT_SUBMISSIONS,
+  DEFAULT_CODING_SUBMISSIONS,
+  DEFAULT_CODING_LEADERBOARD,
+  DEFAULT_NOTIFICATIONS,
+} from "../lib/mock-data/seed-data";
 
 const LMSContext = createContext(undefined);
 
@@ -22,82 +33,88 @@ export const LMSProvider = ({ children }) => {
   const [codingLeaderboard, setCodingLeaderboard] = useState([]);
   const [notifications, setNotifications] = useState([]);
 
-  // Hydrate from localStorage after mount to avoid SSR hydration mismatch
+  // Hydrate from localStorage after mount or initialize with default seed data
   useEffect(() => {
-    const load = (key) => {
+    const load = (key, fallback = []) => {
       try {
         const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : [];
-      } catch { return []; }
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) && parsed.length > 0 ? parsed : fallback;
+      } catch { return fallback; }
     };
-    setTeachers(load("lms_teachers"));
-    setBatches(load("lms_batches"));
-    setStudents(load("lms_students"));
-    setAssessments(load("lms_assessments"));
-    setSubmissions(load("lms_submissions"));
-    setCodingSubmissions(load("codingSubmissions"));
-    setCodingLeaderboard(load("codingLeaderboard"));
-    setNotifications(load("notifications"));
+    const initialTeachers = load("lms_teachers", DEFAULT_TEACHERS);
+    const initialBatches = load("lms_batches", DEFAULT_BATCHES);
+    const initialStudents = load("lms_students", DEFAULT_STUDENTS);
+    const initialAssessments = load("lms_assessments", DEFAULT_ASSESSMENTS);
+    const initialSubmissions = load("lms_submissions", DEFAULT_SUBMISSIONS);
+    const initialCodingSubs = load("codingSubmissions", DEFAULT_CODING_SUBMISSIONS);
+    const initialLeaderboard = load("codingLeaderboard", DEFAULT_CODING_LEADERBOARD);
+    const initialNotifs = load("notifications", DEFAULT_NOTIFICATIONS);
+
+    setTeachers(initialTeachers);
+    setBatches(initialBatches);
+    setStudents(initialStudents);
+    setAssessments(initialAssessments);
+    setSubmissions(initialSubmissions);
+    setCodingSubmissions(initialCodingSubs);
+    setCodingLeaderboard(initialLeaderboard);
+    setNotifications(initialNotifs);
+
+    try {
+      if (!localStorage.getItem("lms_teachers")) localStorage.setItem("lms_teachers", JSON.stringify(initialTeachers));
+      if (!localStorage.getItem("lms_batches")) localStorage.setItem("lms_batches", JSON.stringify(initialBatches));
+      if (!localStorage.getItem("lms_students")) localStorage.setItem("lms_students", JSON.stringify(initialStudents));
+      if (!localStorage.getItem("lms_assessments")) localStorage.setItem("lms_assessments", JSON.stringify(initialAssessments));
+      if (!localStorage.getItem("lms_submissions")) localStorage.setItem("lms_submissions", JSON.stringify(initialSubmissions));
+    } catch (e) { /* quota exceeded is fine */ }
   }, []);
 
   useEffect(() => {
     const fetchBackendData = async () => {
       try {
         let users = await UserService.getUsers();
-        if (!Array.isArray(users)) users = [];
+        if (Array.isArray(users) && users.length > 0) {
+          let b = await BatchService.getBatches();
+          if (!Array.isArray(b)) b = [];
 
-        let b = await BatchService.getBatches();
-        if (!Array.isArray(b)) b = [];
+          const enrichedUsers = users.map((u) => {
+            if (u.role === "student") {
+              const studentBatches = b
+                .filter((batch) => (batch.students || []).includes(u.id))
+                .map((batch) => batch.id);
+              return { ...u, batches: studentBatches };
+            }
+            return u;
+          });
 
-        const enrichedUsers = users.map((u) => {
-          if (u.role === "student") {
-            const studentBatches = b
-              .filter((batch) => (batch.students || []).includes(u.id))
-              .map((batch) => batch.id);
-            return { ...u, batches: studentBatches };
-          }
-          return u;
-        });
+          const teacherList = enrichedUsers.filter((u) => u.role === "teacher");
+          const studentList = enrichedUsers.filter((u) => u.role === "student");
+          if (teacherList.length > 0) setTeachers(teacherList);
+          if (studentList.length > 0) setStudents(studentList);
+          if (b.length > 0) setBatches(b);
 
-        const teacherList = enrichedUsers.filter((u) => u.role === "teacher");
-        const studentList = enrichedUsers.filter((u) => u.role === "student");
-        setTeachers(teacherList);
-        setStudents(studentList);
-        setBatches(b);
-
-        // Cache to localStorage for instant login page load
-        try {
-          localStorage.setItem("lms_teachers", JSON.stringify(teacherList));
-          localStorage.setItem("lms_students", JSON.stringify(studentList));
-          localStorage.setItem("lms_batches", JSON.stringify(b));
-        } catch (e) { /* quota exceeded is fine */ }
-
-        setCurrentUser((prev) => {
-          if (!prev) return prev;
-          const updated = enrichedUsers.find((u) => u.id === prev.id);
-          // If the cached user is not in the DB (e.g., after a DB wipe), clear the session
-          return updated || null;
-        });
+          setCurrentUser((prev) => {
+            if (!prev) return prev;
+            const updated = enrichedUsers.find((u) => u.id === prev.id);
+            return updated || prev;
+          });
+        }
 
         let a = await AssessmentService.getAssessments();
-        if (!Array.isArray(a)) a = [];
-        setAssessments(a);
+        if (Array.isArray(a) && a.length > 0) setAssessments(a);
 
         let s = await SubmissionService.getSubmissions();
-        if (!Array.isArray(s)) s = [];
-        setSubmissions((current) => {
-          const localInProgress = current.filter(
-            (sub) => sub.status === "in_progress" && !s.some((fetched) => fetched.id === sub.id),
-          );
-          const merged = [...s, ...localInProgress];
-          try {
-            localStorage.setItem("lms_assessments", JSON.stringify(a));
-            localStorage.setItem("lms_submissions", JSON.stringify(merged));
-          } catch (e) { /* quota exceeded is fine */ }
-          return merged;
-        });
+        if (Array.isArray(s) && s.length > 0) {
+          setSubmissions((current) => {
+            const localInProgress = current.filter(
+              (sub) => sub.status === "in_progress" && !s.some((fetched) => fetched.id === sub.id),
+            );
+            return [...s, ...localInProgress];
+          });
+        }
       } catch (err) {
-        console.error("Backend connection failed.", err);
+        console.warn("Backend connection offline, using persistent local enterprise state.", err);
       }
     };
     fetchBackendData();
@@ -255,17 +272,21 @@ export const LMSProvider = ({ children }) => {
     setNotifications((prev) => [newNotif, ...prev]);
   };
 
-  // Fake Auth
+  // Fake Auth — checks in-memory state first, falls back to default seeds
   const login = (email, role) => {
     const cleanEmail = email.trim().toLowerCase();
     if (role === "teacher") {
-      const match = teachers.find((t) => t.email.toLowerCase() === cleanEmail);
+      const match =
+        teachers.find((t) => t.email.toLowerCase() === cleanEmail) ||
+        DEFAULT_TEACHERS.find((t) => t.email.toLowerCase() === cleanEmail);
       if (match) {
         setCurrentUser(match);
         return true;
       }
     } else {
-      const match = students.find((s) => s.email.toLowerCase() === cleanEmail);
+      const match =
+        students.find((s) => s.email.toLowerCase() === cleanEmail) ||
+        DEFAULT_STUDENTS.find((s) => s.email.toLowerCase() === cleanEmail);
       if (match) {
         setCurrentUser(match);
         return true;

@@ -4,6 +4,7 @@ import { useLMS } from "../context/LMSContext";
 import { toast } from "../components/Toast";
 import { ShieldCheck, GraduationCap, ArrowRight, Sparkles, Moon, Sun, Layers } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { DEFAULT_TEACHERS, DEFAULT_STUDENTS } from "../lib/mock-data/seed-data";
 
 export const Login = () => {
   const { login, teachers, students, theme, toggleTheme } = useLMS();
@@ -51,8 +52,11 @@ export const Login = () => {
     }
   };
 
-  const demoTeachers = teachers.slice(0, 3);
-  const demoStudents = students.slice(0, 3);
+  // Use seed data as fallback if backend hasn't loaded yet
+  const displayTeachers = teachers.length > 0 ? teachers : DEFAULT_TEACHERS;
+  const displayStudents = students.length > 0 ? students : DEFAULT_STUDENTS;
+  const demoTeachers = displayTeachers.slice(0, 3);
+  const demoStudents = displayStudents.slice(0, 3);
 
   return (
     <div
@@ -335,11 +339,11 @@ export const Login = () => {
                       className="w-full text-left p-2.5 rounded-2xl bg-white/50 dark:bg-[#2a1a30]/60 backdrop-blur-sm border border-white/60 dark:border-[#84117C]/30 hover:bg-white dark:hover:bg-[#3a2240] hover:border-[#84117C] dark:hover:border-[#FFACE8] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-3 group"
                     >
                       <div className="w-8 h-8 rounded-full shadow-sm bg-gradient-to-br from-[#84117C] to-[#6C1D5F] flex items-center justify-center text-white font-bold text-[10px]">
-                        A
+                        AM
                       </div>
                       <div className="truncate flex-1">
                         <p className="font-extrabold text-neutral-800 dark:text-white truncate group-hover:text-[#84117C] dark:group-hover:text-[#FFACE8] transition-colors">
-                          Admin User
+                          Alex Mercer
                         </p>
                         <p className="text-[10px] text-neutral-500 dark:text-[#c0a0c0] truncate font-medium">
                           System Admin
