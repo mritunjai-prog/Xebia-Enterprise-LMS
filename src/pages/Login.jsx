@@ -5,6 +5,7 @@ import { toast } from "../components/Toast";
 import { ShieldCheck, GraduationCap, ArrowRight, Sparkles, Moon, Sun, Layers } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { DEFAULT_TEACHERS, DEFAULT_STUDENTS } from "../lib/mock-data/seed-data";
+import { getFirstNameInitial } from "../lib/avatar-utils";
 
 export const Login = () => {
   const { login, teachers, students, theme, toggleTheme } = useLMS();
@@ -171,7 +172,7 @@ export const Login = () => {
 
           {/* Login Interaction Column */}
           <div className="md:w-7/12 p-6 md:p-10 flex items-center justify-center relative">
-            <div className="w-full max-w-md space-y-6 relative z-10">
+            <div className="w-full max-w-lg space-y-6 relative z-10">
               <div className="text-center md:text-left">
                 <h3 className="text-3xl md:text-4xl font-display font-black text-neutral-900 dark:text-white tracking-tight">
                   Welcome Back
@@ -227,10 +228,10 @@ export const Login = () => {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder={
                         role === "teacher"
-                          ? "evelyn.stone@xebia-academy.com"
+                          ? "harish.tiwari@xebia-academy.com"
                           : role === "admin"
                             ? "admin@xebia.com"
-                            : "student.name@xebia-student.com"
+                            : "maan.singh@xebia-student.com"
                       }
                       className="w-full px-5 py-4 bg-white/70 dark:bg-[#1a1020]/50 backdrop-blur-md border border-neutral-300/80 dark:border-[#6C1D5F]/30 rounded-2xl text-base focus:outline-none focus:ring-4 focus:ring-[#6C1D5F]/20 dark:focus:ring-[#84117C]/30 focus:border-[#6C1D5F] dark:focus:border-[#84117C] dark:text-white transition-all shadow-sm placeholder:text-neutral-400 dark:placeholder:text-neutral-500 font-medium"
                     />
@@ -258,7 +259,7 @@ export const Login = () => {
                   <div className="h-px bg-neutral-300 dark:bg-[#6C1D5F]/40 flex-1"></div>
                 </h4>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {/* Teachers Column */}
                   <div className="space-y-2">
                     <p className="text-[10px] text-neutral-500 dark:text-neutral-400 font-extrabold uppercase tracking-wider ml-1">
@@ -272,17 +273,14 @@ export const Login = () => {
                         key={t.id}
                         type="button"
                         onClick={() => handleQuickLogin(t.email, "teacher")}
-                        className="w-full text-left p-2.5 rounded-2xl bg-white/50 dark:bg-[#2a1a2e]/60 backdrop-blur-sm border border-white/60 dark:border-[#6C1D5F]/30 hover:bg-white dark:hover:bg-[#3a2240] hover:border-[#6C1D5F] dark:hover:border-[#84117C] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-3 group"
+                        className="w-full text-left p-2 rounded-2xl bg-white/50 dark:bg-[#2a1a2e]/60 backdrop-blur-sm border border-white/60 dark:border-[#6C1D5F]/30 hover:bg-white dark:hover:bg-[#3a2240] hover:border-[#6C1D5F] dark:hover:border-[#84117C] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-2 group"
                       >
-                        <img
-                          src={t.avatar}
-                          className="w-8 h-8 rounded-full shadow-sm"
-                          alt=""
-                          referrerPolicy="no-referrer"
-                        />
-                        <div className="truncate flex-1">
-                          <p className="font-extrabold text-neutral-800 dark:text-white truncate group-hover:text-[#6C1D5F] dark:group-hover:text-[#D4A0D0] transition-colors">
-                            {t.name.split(" ")[1] || t.name.split(" ")[0]}
+                        <div className="w-7 h-7 rounded-full shadow-sm bg-gradient-to-br from-[#6C1D5F] to-[#84117C] flex items-center justify-center text-white font-bold text-[11px] shrink-0">
+                          {getFirstNameInitial(t.name)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-extrabold text-[11px] leading-tight text-neutral-800 dark:text-white truncate group-hover:text-[#6C1D5F] dark:group-hover:text-[#D4A0D0] transition-colors" title={t.name}>
+                            {t.name}
                           </p>
                           <p className="text-[10px] text-neutral-500 dark:text-[#b0a0b0] truncate font-medium">
                             Trainer
@@ -305,17 +303,14 @@ export const Login = () => {
                         key={s.id}
                         type="button"
                         onClick={() => handleQuickLogin(s.email, "student")}
-                        className="w-full text-left p-2.5 rounded-2xl bg-white/50 dark:bg-[#1a2a28]/60 backdrop-blur-sm border border-white/60 dark:border-[#01AC9F]/30 hover:bg-white dark:hover:bg-[#1e3532] hover:border-[#01AC9F] dark:hover:border-[#01AC9F] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-3 group"
+                        className="w-full text-left p-2 rounded-2xl bg-white/50 dark:bg-[#1a2a28]/60 backdrop-blur-sm border border-white/60 dark:border-[#01AC9F]/30 hover:bg-white dark:hover:bg-[#1e3532] hover:border-[#01AC9F] dark:hover:border-[#01AC9F] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-2 group"
                       >
-                        <img
-                          src={s.avatar}
-                          className="w-8 h-8 rounded-full shadow-sm"
-                          alt=""
-                          referrerPolicy="no-referrer"
-                        />
-                        <div className="truncate flex-1">
-                          <p className="font-extrabold text-neutral-800 dark:text-white truncate group-hover:text-[#01AC9F] dark:group-hover:text-[#5EDED4] transition-colors">
-                            {s.name.split(" ")[0]}
+                        <div className="w-7 h-7 rounded-full shadow-sm bg-gradient-to-br from-[#01AC9F] to-[#018E83] flex items-center justify-center text-white font-bold text-[11px] shrink-0">
+                          {getFirstNameInitial(s.name)}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-extrabold text-[11px] leading-tight text-neutral-800 dark:text-white truncate group-hover:text-[#01AC9F] dark:group-hover:text-[#5EDED4] transition-colors" title={s.name}>
+                            {s.name}
                           </p>
                           <p className="text-[10px] text-neutral-500 dark:text-[#a0c0bc] truncate font-medium">
                             Batch {(s.batches && s.batches[0]) || "B1"}
@@ -336,17 +331,14 @@ export const Login = () => {
                       transition={{ delay: 0.25 }}
                       type="button"
                       onClick={() => handleQuickLogin("admin@xebia.com", "admin")}
-                      className="w-full text-left p-2.5 rounded-2xl bg-white/50 dark:bg-[#2a1a30]/60 backdrop-blur-sm border border-white/60 dark:border-[#84117C]/30 hover:bg-white dark:hover:bg-[#3a2240] hover:border-[#84117C] dark:hover:border-[#FFACE8] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-3 group"
+                      className="w-full text-left p-2 rounded-2xl bg-white/50 dark:bg-[#2a1a30]/60 backdrop-blur-sm border border-white/60 dark:border-[#84117C]/30 hover:bg-white dark:hover:bg-[#3a2240] hover:border-[#84117C] dark:hover:border-[#FFACE8] hover:shadow-md transition-all duration-300 text-xs cursor-pointer flex items-center gap-2 group"
                     >
-                      <div className="w-8 h-8 rounded-full shadow-sm bg-gradient-to-br from-[#84117C] to-[#6C1D5F] flex items-center justify-center text-white font-bold text-[10px]">
-                        AM
+                      <div className="w-7 h-7 rounded-full shadow-sm bg-gradient-to-br from-[#84117C] to-[#6C1D5F] flex items-center justify-center text-white font-bold text-[11px] shrink-0">
+                        A
                       </div>
-                      <div className="truncate flex-1">
-                        <p className="font-extrabold text-neutral-800 dark:text-white truncate group-hover:text-[#84117C] dark:group-hover:text-[#FFACE8] transition-colors">
-                          Alex Mercer
-                        </p>
-                        <p className="text-[10px] text-neutral-500 dark:text-[#c0a0c0] truncate font-medium">
-                          System Admin
+                      <div className="min-w-0 flex-1">
+                        <p className="font-extrabold text-[11px] leading-tight text-neutral-800 dark:text-white truncate group-hover:text-[#84117C] dark:group-hover:text-[#FFACE8] transition-colors">
+                          Admin
                         </p>
                       </div>
                     </motion.button>

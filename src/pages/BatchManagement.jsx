@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useLMS } from "../context/LMSContext";
+import { getFirstNameInitial } from "../lib/avatar-utils";
 import { toast } from "../components/Toast";
 import { CourseService } from "../services/api";
 import {
@@ -810,11 +811,17 @@ export const BatchManagement = () => {
                             className={`p-2.5 flex items-center justify-between rounded-xl cursor-pointer transition-all ${isChecked ? "bg-white dark:bg-neutral-800 shadow-md border border-neutral-200 dark:border-neutral-700" : "hover:bg-neutral-100 dark:hover:bg-neutral-900 border border-transparent"}`}
                           >
                             <div className="flex items-center gap-3 max-w-[80%]">
-                              <img
-                                src={student.avatar}
-                                alt=""
-                                className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm"
-                              />
+                              {student.avatar ? (
+                                <img
+                                  src={student.avatar}
+                                  alt=""
+                                  className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm"
+                                />
+                              ) : (
+                                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#01AC9F] to-[#018E83] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm">
+                                  {getFirstNameInitial(student.name)}
+                                </div>
+                              )}
                               <div className="truncate">
                                 <p className="font-bold text-neutral-800 dark:text-neutral-200 truncate">
                                   {student.name}
@@ -932,11 +939,17 @@ export const BatchManagement = () => {
                             className={`p-2.5 flex items-center justify-between rounded-xl cursor-pointer transition-all ${isChecked ? "bg-white dark:bg-neutral-800 shadow-md border border-neutral-200 dark:border-neutral-700" : "hover:bg-neutral-100 dark:hover:bg-neutral-900 border border-transparent"}`}
                           >
                             <div className="flex items-center gap-3 max-w-[80%]">
-                              <img
-                                src={student.avatar}
-                                alt=""
-                                className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm"
-                              />
+                              {student.avatar ? (
+                                <img
+                                  src={student.avatar}
+                                  alt=""
+                                  className="w-9 h-9 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm"
+                                />
+                              ) : (
+                                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#01AC9F] to-[#018E83] text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm">
+                                  {getFirstNameInitial(student.name)}
+                                </div>
+                              )}
                               <div className="truncate">
                                 <p className="font-bold text-neutral-800 dark:text-neutral-200 truncate">
                                   {student.name}

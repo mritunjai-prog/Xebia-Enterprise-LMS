@@ -38,6 +38,7 @@ import { clsx } from "clsx";
 import logoPurple from "@/assets/logo-purple.png";
 import logoWhite from "@/assets/logo-white.png";
 import { useDarkMode } from "@/features/student/hooks/use-dark-mode";
+import { getFirstNameInitial } from "@/lib/avatar-utils";
 
 const navConfig = Object.freeze({
   student: Object.freeze([
@@ -188,13 +189,9 @@ export function UnifiedSidebar({ isMobileOpen, setIsMobileOpen, portalType = "st
     portalType === "student"
       ? currentUser?.name || "Student"
       : portalType === "trainer"
-        ? currentUser?.name || "Trainer User"
-        : adminProfile?.name || "Admin User";
-  const initials = profileName
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase();
+        ? currentUser?.name || "Trainer"
+        : adminProfile?.name || "Admin";
+  const initials = getFirstNameInitial(profileName);
 
   return (
     <div className={clsx("sidebar sidebar-student", isMobileOpen && "mobile-open", isSidebarCollapsed && !isMobileOpen && "collapsed")}>

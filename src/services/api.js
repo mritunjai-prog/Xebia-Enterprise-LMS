@@ -464,7 +464,7 @@ export const UserService = {
     const newUser = {
       ...data,
       id: data.id || `user-${Date.now()}`,
-      avatar: data.avatar || `https://i.pravatar.cc/150?u=${data.name || "user"}`,
+      avatar: data.avatar || "",
       createdAt: new Date().toISOString().split("T")[0],
     };
     try {

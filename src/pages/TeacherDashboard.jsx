@@ -23,6 +23,7 @@ import {
   CartesianGrid,
 } from "recharts";
 import { Link } from "@tanstack/react-router";
+import { getFirstNameInitial } from "../lib/avatar-utils";
 
 export const TeacherDashboard = () => {
   const { students, batches, assessments, submissions, notifications, currentUser } = useLMS();
@@ -424,12 +425,18 @@ export const TeacherDashboard = () => {
                       className="hover:bg-neutral-50 dark:hover:bg-neutral-800/40 transition-colors group"
                     >
                       <td className="py-4 pl-3 flex items-center gap-3">
-                        <img
-                          src={sub.studentAvatar}
-                          alt={sub.studentName}
-                          className="w-6 h-6 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm group-hover:scale-105 transition-transform"
-                          referrerPolicy="no-referrer"
-                        />
+                        {sub.studentAvatar ? (
+                          <img
+                            src={sub.studentAvatar}
+                            alt={sub.studentName}
+                            className="w-6 h-6 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm group-hover:scale-105 transition-transform"
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#01AC9F] to-[#018E83] text-white text-[10px] font-bold flex items-center justify-center shrink-0 shadow-sm">
+                            {getFirstNameInitial(sub.studentName)}
+                          </div>
+                        )}
                         <span className="font-bold text-neutral-900 dark:text-neutral-100">
                           {sub.studentName}
                         </span>
