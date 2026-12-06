@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useLMS } from "../context/LMSContext";
-import { getFirstNameInitial } from "../lib/avatar-utils";
 import {
   ResponsiveContainer,
   BarChart,
@@ -423,13 +422,7 @@ export const Reports = () => {
                       <td className="px-5 py-3 font-mono text-gray-400">#{idx + 1}</td>
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-2.5">
-                          {stud.avatar ? (
-                            <img src={stud.avatar} className="w-7 h-7 rounded-full border border-gray-200 dark:border-[#2e2e3e]" alt="" />
-                          ) : (
-                            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#01AC9F] to-[#018E83] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
-                              {getFirstNameInitial(stud.name)}
-                            </div>
-                          )}
+                          <img src={stud.avatar} className="w-7 h-7 rounded-full border border-gray-200 dark:border-[#2e2e3e]" alt="" />
                           <div>
                             <p className="font-semibold text-gray-900 dark:text-white text-[13px]">{stud.name}</p>
                             <p className="text-[10px] text-gray-400">{stud.email}</p>

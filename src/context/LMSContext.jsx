@@ -13,18 +13,6 @@ import {
   setActiveSession,
   setActiveToken,
 } from "../services/api";
-import {
-  DEFAULT_ADMIN,
-  DEFAULT_TEACHERS,
-  DEFAULT_STUDENTS,
-  DEFAULT_BATCHES,
-  DEFAULT_ASSESSMENTS,
-  DEFAULT_SUBMISSIONS,
-  DEFAULT_CODING_SUBMISSIONS,
-  DEFAULT_CODING_LEADERBOARD,
-  DEFAULT_NOTIFICATIONS,
-  ensureSeedVersion,
-} from "../lib/mock-data/seed-data";
 
 const LMSContext = createContext(undefined);
 
@@ -39,7 +27,6 @@ export const LMSProvider = ({ children }) => {
   const [codingSubmissions, setCodingSubmissions] = useState([]);
   const [codingLeaderboard, setCodingLeaderboard] = useState([]);
   const [notifications, setNotifications] = useState([]);
-  const [hydrated, setHydrated] = useState(false);
 
   // Assessments are cached per viewer role: students receive an answer-key-
   // stripped view, so a shared cache key would leak a student's stripped copy
@@ -56,14 +43,11 @@ export const LMSProvider = ({ children }) => {
 
   // Hydrate from localStorage after mount to avoid SSR hydration mismatch
   useEffect(() => {
-    ensureSeedVersion();
-    const load = (key, fallback = []) => {
+    const load = (key) => {
       try {
         const raw = localStorage.getItem(key);
-        if (!raw) return fallback;
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) && parsed.length > 0 ? parsed : fallback;
-      } catch { return fallback; }
+        return raw ? JSON.parse(raw) : [];
+      } catch { return []; }
     };
     setTeachers(load("lms_teachers"));
     setBatches(load("lms_batches"));
@@ -84,25 +68,20 @@ export const LMSProvider = ({ children }) => {
     const fetchBackendData = async () => {
       try {
         let users = await UserService.getUsers();
-        if (Array.isArray(users) && users.length > 0) {
-          let b = await BatchService.getBatches();
-          if (!Array.isArray(b)) b = [];
+        if (!Array.isArray(users)) users = [];
 
-          const enrichedUsers = users.map((u) => {
-            if (u.role === "student") {
-              const studentBatches = b
-                .filter((batch) => (batch.students || []).includes(u.id))
-                .map((batch) => batch.id);
-              return { ...u, batches: studentBatches };
-            }
-            return u;
-          });
+        let b = await BatchService.getBatches();
+        if (!Array.isArray(b)) b = [];
 
-          const teacherList = enrichedUsers.filter((u) => u.role === "teacher");
-          const studentList = enrichedUsers.filter((u) => u.role === "student");
-          if (teacherList.length > 0) setTeachers(teacherList);
-          if (studentList.length > 0) setStudents(studentList);
-          if (b.length > 0) setBatches(b);
+        const enrichedUsers = users.map((u) => {
+          if (u.role === "student") {
+            const studentBatches = b
+              .filter((batch) => (batch.students || []).includes(u.id))
+              .map((batch) => batch.id);
+            return { ...u, batches: studentBatches };
+          }
+          return u;
+        });
 
         const teacherList = enrichedUsers.filter((u) => u.role === "teacher");
         const studentList = enrichedUsers.filter((u) => u.role === "student");
@@ -161,7 +140,7 @@ export const LMSProvider = ({ children }) => {
           return merged;
         });
       } catch (err) {
-        console.warn("Backend connection offline, using persistent local enterprise state.", err);
+        console.error("Backend connection failed.", err);
       }
     };
     fetchBackendData();
@@ -182,15 +161,13 @@ export const LMSProvider = ({ children }) => {
 
   // Write updates to tab + shared storage when states change
   useEffect(() => {
-    if (!hydrated) return;
     if (currentUser) {
       setActiveSession(currentUser);
     }
-  }, [currentUser, hydrated]);
+  }, [currentUser]);
 
   useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem("lms_teachers", JSON.stringify(teachers));
+    localStorage.setItem("teachers", JSON.stringify(teachers));
 
     // Sync currentUser if they are a teacher
     if (currentUser?.role === "teacher") {
@@ -199,16 +176,14 @@ export const LMSProvider = ({ children }) => {
         setCurrentUser(updated);
       }
     }
-  }, [teachers, hydrated]);
+  }, [teachers]);
 
   useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem("lms_batches", JSON.stringify(batches));
-  }, [batches, hydrated]);
+    localStorage.setItem("batches", JSON.stringify(batches));
+  }, [batches]);
 
   useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem("lms_students", JSON.stringify(students));
+    localStorage.setItem("students", JSON.stringify(students));
 
     // Sync currentUser if they are a student
     if (currentUser?.role === "student") {
@@ -217,11 +192,10 @@ export const LMSProvider = ({ children }) => {
         setCurrentUser(updated);
       }
     }
-  }, [students, hydrated]);
+  }, [students]);
 
   useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem("lms_assessments", JSON.stringify(assessments));
+    localStorage.setItem("assessments", JSON.stringify(assessments));
 
     // Synchronize codingAssessments, codingProblems, codingTemplates, codingTestCases
     const codAs = assessments.filter((a) => a.type === "coding");
@@ -250,15 +224,13 @@ export const LMSProvider = ({ children }) => {
     localStorage.setItem("codingProblems", JSON.stringify(problems));
     localStorage.setItem("codingTemplates", JSON.stringify(templates));
     localStorage.setItem("codingTestCases", JSON.stringify(testCases));
-  }, [assessments, hydrated]);
+  }, [assessments]);
 
   useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem("lms_submissions", JSON.stringify(submissions));
-  }, [submissions, hydrated]);
+    localStorage.setItem("submissions", JSON.stringify(submissions));
+  }, [submissions]);
 
   useEffect(() => {
-    if (!hydrated) return;
     localStorage.setItem("codingSubmissions", JSON.stringify(codingSubmissions));
 
     // Sync codingResults
@@ -285,14 +257,12 @@ export const LMSProvider = ({ children }) => {
   }, [codingSubmissions]);
 
   useEffect(() => {
-    if (!hydrated) return;
     localStorage.setItem("codingLeaderboard", JSON.stringify(codingLeaderboard));
-  }, [codingLeaderboard, hydrated]);
+  }, [codingLeaderboard]);
 
   useEffect(() => {
-    if (!hydrated) return;
     localStorage.setItem("notifications", JSON.stringify(notifications));
-  }, [notifications, hydrated]);
+  }, [notifications]);
 
   // Mirror the notifications list to the backend so read state and new
   // notifications survive across browsers/devices. Skipped on mount (the
@@ -313,26 +283,23 @@ export const LMSProvider = ({ children }) => {
   }, [notifications]);
 
   useEffect(() => {
-    if (!hydrated) return;
     if (currentUser) {
       setActiveSession(currentUser);
     } else {
       setActiveSession(null);
     }
-  }, [currentUser, hydrated]);
+  }, [currentUser]);
 
   // Apply theme class to document
   useEffect(() => {
-    if (!hydrated) return;
     const html = document.documentElement;
     if (theme === "dark") {
       html.classList.add("dark");
     } else {
       html.classList.remove("dark");
     }
-    localStorage.setItem("lms_theme", theme);
     localStorage.setItem("settings", JSON.stringify({ theme }));
-  }, [theme, hydrated]);
+  }, [theme]);
 
   // Helpers
   const addNotification = (title, message, type, recipientId) => {
@@ -1167,7 +1134,6 @@ export const LMSProvider = ({ children }) => {
         notifications,
         setNotifications,
         currentUser,
-        hydrated,
         theme,
         login,
         logout,

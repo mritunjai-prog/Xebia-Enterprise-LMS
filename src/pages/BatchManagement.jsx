@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import { useLMS } from "../context/LMSContext";
-import { getFirstNameInitial } from "../lib/avatar-utils";
 import { toast } from "../components/Toast";
 import { CourseService, AllocationService, UserService } from "../services/api";
 import { UserAvatar } from "@/components/ui/UserAvatar";

@@ -21,8 +21,6 @@ import {
   Check,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { DEFAULT_TEACHERS, DEFAULT_STUDENTS } from "../lib/mock-data/seed-data";
-import { getFirstNameInitial } from "../lib/avatar-utils";
 
 // The support mail row must ALWAYS render in the Student/Trainer forgot
 // popup (user rule: "mail wala rakho") — this fallback keeps it visible even
@@ -367,7 +365,7 @@ export const Login = () => {
 
           {/* Login Interaction Column */}
           <div className="md:w-7/12 p-6 md:p-10 flex items-center justify-center relative">
-            <div className="w-full max-w-lg space-y-6 relative z-10">
+            <div className="w-full max-w-md space-y-6 relative z-10">
               <div className="text-center md:text-left">
                 <h3 className="text-3xl md:text-4xl font-display font-black text-neutral-900 dark:text-white tracking-tight">
                   Welcome Back
@@ -497,7 +495,7 @@ export const Login = () => {
                   <div className="h-px bg-neutral-300 dark:bg-[#6C1D5F]/40 flex-1"></div>
                 </h4>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {/* Teachers Column */}
                   <div className="space-y-2">
                     <p className="text-[10px] text-neutral-500 dark:text-neutral-400 font-extrabold uppercase tracking-wider ml-1">

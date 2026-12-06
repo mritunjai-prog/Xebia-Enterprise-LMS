@@ -126,7 +126,7 @@ export function StudentNavbar({ isMobileOpen, setIsMobileOpen }) {
       setSettingsTab("profile");
       setCurrentPw(""); setNewPw(""); setConfirmPw("");
     }
-  }, [isSettingsOpen, currentUser]);
+  }, [isSettingsOpen]);
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];

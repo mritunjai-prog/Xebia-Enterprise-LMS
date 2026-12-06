@@ -630,18 +630,12 @@ export const BatchDetail = () => {
                       >
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            {student.avatar ? (
-                              <img
-                                src={student.avatar}
-                                alt=""
-                                className="w-10 h-10 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm"
-                                referrerPolicy="no-referrer"
-                              />
-                            ) : (
-                              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#01AC9F] to-[#018E83] text-white text-sm font-bold flex items-center justify-center shrink-0 shadow-sm">
-                                {getFirstNameInitial(student.name)}
-                              </div>
-                            )}
+                            <img
+                              src={student.avatar}
+                              alt=""
+                              className="w-10 h-10 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm"
+                              referrerPolicy="no-referrer"
+                            />
                             <div>
                               <span className="font-bold text-neutral-800 dark:text-white block">
                                 {student.name}

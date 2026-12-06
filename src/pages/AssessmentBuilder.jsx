@@ -471,7 +471,7 @@ export const AssessmentBuilder = () => {
     });
 
     return result;
-  }, [assessments, currentUser?.id, searchQuery, statusFilter, typeFilter, difficultyFilter, sortBy]);
+  }, [assessments, searchQuery, statusFilter, typeFilter, difficultyFilter, sortBy]);
 
   const handleClearFilters = () => {
     setSearchQuery("");
@@ -643,7 +643,7 @@ export const AssessmentBuilder = () => {
                         return (
                           <tr
                             key={as.id}
-                            onClick={() => handleOpenEdit(as)}
+                            onClick={() => navigate(`/trainer/assessment-builder/${as.id}`)}
                             className="even:bg-neutral-50/50 dark:even:bg-neutral-800/20 hover:bg-neutral-100 dark:hover:bg-neutral-800/40 transition-colors group cursor-pointer"
                           >
                             <td className="py-3 px-6">
@@ -664,7 +664,7 @@ export const AssessmentBuilder = () => {
                             </td>
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono font-bold text-[#6C1D5F] dark:text-[#D4A0D0] text-xs">{as.marks || as.totalMarks || 0} pts</span>
+                                <span className="font-mono font-bold text-[#6C1D5F] dark:text-[#D4A0D0] text-xs">{as.marks} pts</span>
                                 <span className="text-neutral-300 dark:text-neutral-600">·</span>
                                 <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{as.duration} min</span>
                               </div>
@@ -750,7 +750,7 @@ export const AssessmentBuilder = () => {
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.95 }}
-                      onClick={() => handleOpenEdit(as)}
+                      onClick={() => navigate(`/trainer/assessment-builder/${as.id}`)}
                       className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-5 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 flex flex-col group cursor-pointer"
                     >
                       {/* Header */}
@@ -777,7 +777,7 @@ export const AssessmentBuilder = () => {
                           {as.difficulty}
                         </span>
                         <span className="px-1.5 py-0.5 bg-primary/10 dark:bg-[#84117C]/20 text-[#6C1D5F] dark:text-[#D4A0D0] rounded text-[10px] font-bold font-mono">
-                          {as.marks || as.totalMarks || 0} pts
+                          {as.marks} pts
                         </span>
                         <span className="px-1.5 py-0.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-500 rounded text-[10px] font-bold">
                           {as.duration} min

@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { useLMS } from "../context/LMSContext";
-import { getFirstNameInitial } from "../lib/avatar-utils";
 import { motion } from "framer-motion";
 import { Trophy, Search, Star, CheckCircle2 } from "lucide-react";
 
@@ -167,17 +166,11 @@ export const Leaderboard = () => {
 
                 {/* User Info below medal */}
                 <div className="mt-12 flex flex-col items-center">
-                  {entry.avatar ? (
-                    <img
-                      src={entry.avatar}
-                      className={`w-10 h-10 rounded-full border-2 ${config.wreath} shadow-lg object-cover bg-white`}
-                      alt={entry.studentName}
-                    />
-                  ) : (
-                    <div className={`w-10 h-10 rounded-full border-2 ${config.wreath} shadow-lg bg-gradient-to-br from-[#01AC9F] to-[#6C1D5F] text-white font-bold text-sm flex items-center justify-center`}>
-                      {getFirstNameInitial(entry.studentName)}
-                    </div>
-                  )}
+                  <img
+                    src={entry.avatar}
+                    className={`w-10 h-10 rounded-full border-2 ${config.wreath} shadow-lg object-cover bg-white`}
+                    alt={entry.studentName}
+                  />
                   <p className="font-mono font-black text-neutral-800 dark:text-white mt-2 text-sm">
                     {entry.score} pts
                   </p>
@@ -241,13 +234,7 @@ export const Leaderboard = () => {
                         #{entry.rank}
                       </td>
                       <td className="py-3.5 flex items-center gap-2">
-                        {entry.avatar ? (
-                          <img src={entry.avatar} className="w-5.5 h-5.5 rounded-full" alt="" />
-                        ) : (
-                          <div className="w-5.5 h-5.5 rounded-full bg-gradient-to-br from-[#01AC9F] to-[#018E83] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-                            {getFirstNameInitial(entry.studentName)}
-                          </div>
-                        )}
+                        <img src={entry.avatar} className="w-5.5 h-5.5 rounded-full" alt="" />
                         <span className="font-semibold text-neutral-800 dark:text-neutral-200">
                           {entry.studentName}
                         </span>

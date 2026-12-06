@@ -24,21 +24,16 @@ import {
   CartesianGrid,
 } from "recharts";
 import { Link } from "@tanstack/react-router";
-import { getFirstNameInitial } from "../lib/avatar-utils";
 
 export const TeacherDashboard = () => {
   const { students, batches, assessments, submissions, notifications, currentUser } = useLMS();
 
-  // Metrics Calculations scoped to current trainer
-  const myBatches = currentUser?.id ? batches.filter((b) => b.createdBy === currentUser.id) : batches;
-  const myStudentIds = new Set(myBatches.flatMap((b) => b.students || []));
-  const totalStudents = myBatches.length > 0 ? myStudentIds.size : students.length;
+  // Metrics Calculations
+  const myBatches = batches.filter((b) => b.createdBy === currentUser?.id);
+  
+  const totalStudents = students.length;
   const totalBatches = myBatches.length;
-  const myAssessments = currentUser?.id
-    ? assessments.filter((a) => a.createdBy === currentUser.id)
-    : assessments;
-  const myAssessmentIds = new Set(myAssessments.map((a) => a.id));
-  const mySubmissions = submissions.filter((s) => myAssessmentIds.has(s.assessmentId));
+  const myAssessments = assessments.filter((a) => a.createdBy === currentUser?.id);
   const totalAssessments = myAssessments.length;
 
   const activeAssessments = myAssessments.filter((a) => {
@@ -54,13 +49,13 @@ export const TeacherDashboard = () => {
   }).length;
 
   // Submissions requiring evaluation (submitted status, manualGrade = true, and not yet evaluated)
-  const pendingEvaluations = mySubmissions.filter((sub) => {
+  const pendingEvaluations = submissions.filter((sub) => {
     const as = myAssessments.find((a) => a.id === sub.assessmentId);
-    return sub.status === "submitted" && (as?.manualGrade || !sub.isEvaluated) && !sub.isEvaluated;
+    return sub.status === "submitted" && as?.manualGrade && !sub.isEvaluated;
   }).length;
 
   // Charts data preparation
-  // 1. Submission Trend (Last 7 Days mapped to trainer submission counts)
+  // 1. Submission Trend (Last 7 Days dummy dates but mapped to real submission counts)
   const submissionTrendData = [];
   const today = new Date();
   for (let i = 6; i >= 0; i--) {
@@ -68,14 +63,14 @@ export const TeacherDashboard = () => {
     d.setDate(d.getDate() - i);
     const dateStr = d.toISOString().split("T")[0];
     const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
-    const count = mySubmissions.filter(
+    const count = submissions.filter(
       (s) => s.submittedAt && s.submittedAt.startsWith(dateStr),
     ).length;
     submissionTrendData.push({ name: dayName, count });
   }
 
   // 2. Average Scores per Top 5 Assessments (Auto or Manual Evaluated)
-  const evaluatedSubs = mySubmissions.filter((s) => s.status === "submitted" && s.isEvaluated);
+  const evaluatedSubs = submissions.filter((s) => s.status === "submitted" && s.isEvaluated);
   const assessmentsScores = myAssessments.slice(0, 5).map((a) => {
     const subs = evaluatedSubs.filter((s) => s.assessmentId === a.id);
     const avg =
@@ -106,21 +101,21 @@ export const TeacherDashboard = () => {
     };
   });
 
-  // Recent Submissions (Latest 4 for this trainer's assessments)
-  const recentSubmissions = mySubmissions
+  // Recent Submissions (Latest 4)
+  const recentSubmissions = submissions
     .filter((s) => s.status === "submitted")
     .slice(0, 4)
     .map((s) => {
       const student = students.find((stud) => stud.id === s.studentId);
-      const assessment = assessments.find((a) => a.id === s.assessmentId);
+      const assessment = myAssessments.find((a) => a.id === s.assessmentId);
       return {
         id: s.id,
-        studentName: student?.name || s.studentName || "Unknown Student",
+        studentName: student?.name || "Unknown Student",
         studentAvatar: student?.avatar,
-        assessmentTitle: assessment?.title || s.assessmentTitle || "Assessment",
+        assessmentTitle: assessment?.title || "Unknown Quiz",
         submittedAt: s.submittedAt ? new Date(s.submittedAt).toLocaleDateString() : "Recent",
         score: s.score,
-        totalMarks: assessment?.marks || assessment?.totalMarks || s.totalMarks || 100,
+        totalMarks: assessment?.marks || 100,
         percentage: s.percentage,
         isEvaluated: s.isEvaluated,
       };
@@ -145,7 +140,7 @@ export const TeacherDashboard = () => {
 
         <div className="relative z-10 space-y-1.5 max-w-3xl">
           <h2 className="font-display font-black text-2xl md:text-4xl tracking-tight text-white flex items-center gap-3 drop-shadow-md">
-            Hello, {currentUser?.name || "Trainer"}!
+            Hello, Trainer!
           </h2>
           <p className="text-white/90 text-xs md:text-sm leading-relaxed font-medium mt-2">
             Welcome to your comprehensive LMS Assessment Command Center. Review batch milestones,

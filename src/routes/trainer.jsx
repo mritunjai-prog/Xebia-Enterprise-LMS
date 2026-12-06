@@ -9,7 +9,7 @@ export const Route = createFileRoute("/trainer")({
 });
 
 function TrainerLayout() {
-  const { currentUser, hydrated } = useLMS();
+  const { currentUser } = useLMS();
   const navigate = useNavigate();
   const [mounted, setMounted] = useState(false);
 
@@ -28,7 +28,7 @@ function TrainerLayout() {
     ) {
       navigate({ to: "/", replace: true });
     }
-  }, [mounted, hydrated, currentUser, navigate]);
+  }, [mounted, currentUser, navigate]);
 
   if (
     !mounted ||

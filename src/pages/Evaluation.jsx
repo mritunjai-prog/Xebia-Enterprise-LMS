@@ -24,7 +24,7 @@ import * as XLSX from "xlsx";
 import { evaluateSubmission as evaluateSubmissionAI } from "../utils/aiService";
 
 export const Evaluation = () => {
-  const { submissions, students, assessments, batches, evaluateSubmission, currentUser } = useLMS();
+  const { submissions, students, assessments, batches, evaluateSubmission } = useLMS();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filterGraded, setFilterGraded] = useState("pending");
@@ -38,17 +38,8 @@ export const Evaluation = () => {
   const [questionRemarks, setQuestionRemarks] = useState({});
   const [overallRemarks, setOverallRemarks] = useState("");
 
-  // Derived data scoped to the logged-in trainer
-  const myAssessments = currentUser?.id
-    ? assessments.filter((a) => a.createdBy === currentUser.id)
-    : assessments;
-  const myAssessmentIds = new Set(myAssessments.map((a) => a.id));
-  const myBatches = currentUser?.id
-    ? batches.filter((b) => b.createdBy === currentUser.id)
-    : batches;
-  const activeSubmissions = submissions.filter(
-    (s) => s.status === "submitted" && myAssessmentIds.has(s.assessmentId),
-  );
+  // Derived data
+  const activeSubmissions = submissions.filter((s) => s.status === "submitted");
 
   const filteredSubs = activeSubmissions.filter((s) => {
     const student = students.find((stud) => stud.id === s.studentId);
@@ -292,7 +283,7 @@ export const Evaluation = () => {
         "Batch ID": currentStudent.batches?.join(", ") || "N/A",
         "Student ID": currentStudent.id,
         "Email ID": currentStudent.email,
-        "Assessment Score": `${currentSub.score || 0} / ${currentAssessment.marks || currentAssessment.totalMarks || 100}`,
+        "Assessment Score": `${currentSub.score || 0} / ${currentAssessment.marks}`,
         "Assessment Title": currentAssessment.title,
         "Submitted At": currentSub.submittedAt
           ? new Date(currentSub.submittedAt).toLocaleString()
@@ -359,7 +350,7 @@ export const Evaluation = () => {
               className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#6C1D5F] dark:text-white"
             >
               <option value="all">All Batches</option>
-              {myBatches?.map((b) => (
+              {batches?.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
                 </option>
@@ -372,7 +363,7 @@ export const Evaluation = () => {
               className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#6C1D5F] dark:text-white"
             >
               <option value="all">All Assessments</option>
-              {myAssessments?.map((a) => (
+              {assessments?.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.title}
                 </option>

@@ -60,15 +60,9 @@ export const TakeCoding = () => {
 
   // Active submission / state
   const [submission, setSubmission] = useState(null);
-  const [problems, setProblems] = useState(assessment?.questions || []);
+  const [problems, setProblems] = useState(assessment.questions || []);
   const [currentProblemIdx, setCurrentProblemIdx] = useState(0);
   const currentProblem = problems[currentProblemIdx];
-
-  useEffect(() => {
-    if (assessment?.questions && problems.length === 0) {
-      setProblems(assessment.questions);
-    }
-  }, [assessment?.questions]);
 
 
 
@@ -91,7 +85,7 @@ export const TakeCoding = () => {
   const [debugOutput, setDebugOutput] = useState("");
 
   // General assessment timer (in seconds)
-  const [secondsLeft, setSecondsLeft] = useState((Number(assessment?.duration) || 60) * 60);
+  const [secondsLeft, setSecondsLeft] = useState((Number(assessment.duration) || 60) * 60);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [isFinalizing, setIsFinalizing] = useState(false);
@@ -266,7 +260,7 @@ export const TakeCoding = () => {
     setEvaluationResult(null);
     setConsoleOutput("");
     setConsoleTab("testcases");
-  }, [currentProblemIdx, currentProblem?.id]);
+  }, [currentProblemIdx]);
 
   // 4. Handle language change, loading respective drafts/templates
   const handleLanguageChange = (lang) => {

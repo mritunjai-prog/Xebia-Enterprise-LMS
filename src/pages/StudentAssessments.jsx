@@ -319,7 +319,7 @@ export const StudentAssessments = () => {
                         </td>
                         <td className="py-4 px-6 text-right">
                           <div className="font-bold text-neutral-900 dark:text-white">
-                            {as.marks || as.totalMarks || 0} Marks
+                            {as.marks} Marks
                           </div>
                           <div className="text-[11px] text-neutral-500 mt-0.5">
                             {as.duration} mins
@@ -425,7 +425,7 @@ export const StudentAssessments = () => {
                     {as.difficulty}
                   </span>
                   <span className="px-1.5 py-0.5 bg-purple-50 dark:bg-purple-950/30 text-[#6C1D5F] dark:text-purple-400 rounded text-[10px] font-bold font-mono">
-                    {as.marks || as.totalMarks || 0} pts
+                    {as.marks} pts
                   </span>
                   <span className="px-1.5 py-0.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-neutral-500 rounded text-[10px] font-bold">
                     {String(as.duration).replace(" mins", "")} min

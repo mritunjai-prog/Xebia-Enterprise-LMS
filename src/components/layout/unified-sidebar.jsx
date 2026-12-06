@@ -38,7 +38,6 @@ import { clsx } from "clsx";
 import logoPurple from "@/assets/logo-purple.png";
 import logoWhite from "@/assets/logo-white.png";
 import { useDarkMode } from "@/features/student/hooks/use-dark-mode";
-import { getFirstNameInitial } from "@/lib/avatar-utils";
 
 const navConfig = Object.freeze({
   student: Object.freeze([
@@ -108,7 +107,7 @@ const portalTitles = {
 
 export function UnifiedSidebar({ isMobileOpen, setIsMobileOpen, portalType = "student" }) {
   const { isSidebarCollapsed, adminProfile, setActiveSidebarItem, setBreadcrumbs } = useAppStore();
-  const { currentUser, logout } = useLMS();
+  const { currentUser } = useLMS();
   const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
   const [isBatchMgmtOpen, setIsBatchMgmtOpen] = useState(true);
   const [isAssessmentMgmtOpen, setIsAssessmentMgmtOpen] = useState(true);
@@ -356,7 +355,7 @@ export function UnifiedSidebar({ isMobileOpen, setIsMobileOpen, portalType = "st
             setActiveSession(null);
             window.location.href = "/";
           }}
-          className="sidebar-user w-full text-left mt-1 border-none bg-transparent cursor-pointer"
+          className="sidebar-user w-full text-left mt-1 border-none bg-transparent"
         >
           <div className="user-avatar" style={{ background: "transparent", color: "inherit" }}>
             <LogOut className="w-[18px] h-[18px] opacity-60 text-destructive" />
