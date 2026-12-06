@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main, final-updation]
+  pull_request:
+    branches: [main]
+
+jobs:
+  frontend:
+    name: Frontend (Lint & Build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - run: npm ci
+      - name: Lint modified/critical frontend files
+        run: npx eslint src/services/api.js src/services/aiService.js src/utils/aiService.js
+        continue-on-error: true
+      - run: npm run build
+
+  backend:
+    name: Backend (Compile & Tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+          cache: "maven"
+
+      - name: Run unit & gateway/auth integration tests
+        run: >
+          mvn -B test
+          -Dtest=RouteRolePolicyAndJwtFilterTest,AuthServiceAndJwtTest,BatchServiceTest,CourseServiceTest
+          -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Package all microservices
+        run: mvn -B package -DskipTests

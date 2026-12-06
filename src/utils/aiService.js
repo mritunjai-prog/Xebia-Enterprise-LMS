@@ -1,30 +1,11 @@
-const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY || "";
-const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+import { AiGateway } from "../services/api";
 
 export const callGroqApi = async (messages, responseFormat = "text") => {
   try {
-    const response = await fetch(GROQ_API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${GROQ_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "openai/gpt-oss-120b",
-        messages: messages,
-        temperature: 0.7,
-        response_format: responseFormat === "json" ? { type: "json_object" } : { type: "text" },
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`API Error: ${response.status} ${response.statusText}`);
-    }
-
-    const data = await response.json();
-    return data.choices[0].message.content;
+    const data = await AiGateway.complete(messages, responseFormat);
+    return data?.content || "";
   } catch (error) {
-    console.error("Groq API Error:", error);
+    console.error("AI Proxy Error:", error);
     throw error;
   }
 };

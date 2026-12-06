@@ -603,3 +603,14 @@ export const EventService = {
   getEventRegistrants: (eventId) => fetchApi(`/v1/events/${eventId}/registrations`),
   getMyRegistrations: () => fetchApi("/v1/events/registrations/my"),
 };
+
+// ============================================================
+// AI Proxy (backed by assessment-service -> Groq, no client key)
+// ============================================================
+export const AiGateway = {
+  complete: (messages, responseFormat = "text") =>
+    fetchApi("/v1/assessments/ai/complete", {
+      method: "POST",
+      body: JSON.stringify({ messages, responseFormat }),
+    }),
+};

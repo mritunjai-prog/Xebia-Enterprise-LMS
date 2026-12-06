@@ -2,7 +2,18 @@
 
 This document outlines the exposed REST endpoints for the Course Management System. All requests are routed through the API Gateway at `http://localhost:8080`.
 
-**Note**: All endpoints require a valid JWT Bearer token in the `Authorization` header.
+**Note**: All endpoints except public auth routes (`POST /api/v1/auth/login`, `GET /api/v1/auth/demo-accounts`, `GET /api/v1/auth/support-contact`, `POST /api/v1/auth/recovery/verify`, `POST /api/v1/auth/recovery/reset`, `GET /api/v1/auth/state`) require a valid JWT Bearer token in the `Authorization` header. `JwtAuthGatewayFilter` validates the JWT, checks `AuthStateValidator` (`active` and `tokenVersion`), enforces `RouteRolePolicy` RBAC, and injects verified `X-User-Id`, `X-User-Role`, and `X-Tenant-Id` headers downstream.
+
+---
+
+## 0. Authentication & AI Endpoints
+
+* `POST /api/v1/auth/login` (Public) — BCrypt password verification; returns JWT + user profile.
+* `GET /api/v1/auth/demo-accounts` (Public when `LMS_QUICK_ACCESS_ENABLED=true`, `404` in production).
+* `POST /api/v1/auth/change-password` (Any authenticated user) — Updates password hash and increments `tokenVersion`.
+* `POST /api/v1/auth/admin/users/{userId}/temporary-password` (`ADMIN`) — Admin-provisioned temporary password.
+* `POST /api/v1/chat` (`STUDENT`) — Server-side Groq Study Bot (`user-service`).
+* `POST /api/v1/assessments/ai/complete` (Any authenticated user) — Server-side Groq AI completion proxy (`assessment-service`).
 
 ---
 

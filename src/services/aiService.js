@@ -1,50 +1,30 @@
-const apiKey = import.meta.env.VITE_GROQ_API_KEY;
+import { AiGateway } from "./api";
 
 const handleApiError = (e) => {
   const msg = e.message || "";
-  if (msg.includes("401")) {
-    return "Invalid Groq API key. Please check your .env file.";
+  if (msg.includes("503") || msg.includes("not configured")) {
+    return "AI service is not configured on the backend server.";
   }
   if (msg.includes("429")) {
-    return "Groq API rate limit exceeded or quota exhausted. Please try again later.";
+    return "AI rate limit exceeded or quota exhausted. Please try again later.";
   }
   if (msg.includes("fetch") || msg.includes("network") || msg.includes("Failed to fetch")) {
-    return "Network error connecting to Groq API. Please check your connection.";
+    return "Network error connecting to AI service. Please check your connection.";
   }
   return "AI generation failed: " + msg;
 };
 
 const generateWithFallback = async (prompt) => {
-  if (!apiKey || apiKey === "your_groq_api_key_here") {
-    throw new Error(
-      "Groq API key is not configured. Please add VITE_GROQ_API_KEY to your .env file.",
-    );
-  }
   try {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: "openai/gpt-oss-120b",
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.7,
-      }),
-    });
-    if (!response.ok) {
-      throw new Error(`API error: ${response.status}`);
-    }
-    const data = await response.json();
-    return data.choices[0].message.content;
+    const data = await AiGateway.complete([{ role: "user", content: prompt }], "text");
+    return data?.content || "";
   } catch (e) {
     throw new Error(handleApiError(e));
   }
 };
 
 export const AIService = {
-  isConfigured: () => !!apiKey,
+  isConfigured: () => true,
 
   generateText: async (prompt) => {
     try {

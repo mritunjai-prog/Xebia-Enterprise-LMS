@@ -5,7 +5,6 @@
     <artifactId>course-service</artifactId>
     <dependencies>
         <dependency><groupId>com.xebia.lms</groupId><artifactId>common-lib</artifactId><version>${project.version}</version></dependency>
-        <dependency><groupId>org.springframework.kafka</groupId><artifactId>spring-kafka</artifactId></dependency>
         <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-core</artifactId></dependency>
         <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-database-postgresql</artifactId></dependency>
         <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>runtime</scope></dependency>

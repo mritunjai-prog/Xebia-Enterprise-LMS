@@ -106,18 +106,16 @@ An enterprise LMS featuring three portal roles (Admin, Trainer, Student), a micr
 - ✅ Multi-tenant architecture with `TenantScopedEntity`
 - ✅ Docker Compose orchestration
 - ✅ API Gateway path routing and CORS
-- ✅ BCrypt password verification and JWT sign-in/password-management flows in User Service
-- ✅ Groq-backed Student Study Bot (`POST /api/v1/chat`) with JWT and STUDENT-role validation
-- ✅ Groq-assisted assessment-description generation
+- ✅ Gateway-wide JWT validation (`JwtAuthGatewayFilter`) + declarative RBAC (`RouteRolePolicy`) + anti-spoofing header stripping
+- ✅ BCrypt password verification, `tokenVersion` session invalidation (`AuthStateValidator`), and password reset/recovery flows in User Service
+- ✅ Server-side Groq AI proxy for Student Study Bot (`POST /api/v1/chat`) and course/assessment/coding AI helpers (`POST /api/v1/assessments/ai/complete`) — no Groq key in the browser bundle
 
 ### 🚧 In Progress / Planned
 
-- 🚧 Platform-wide JWT validation and role-based authorization across protected domain APIs (selected User Service endpoints already validate tokens)
 - 🚧 Course-grounded Study Bot responses using lesson retrieval/RAG
 - 🚧 WebSocket real-time notifications
 - 🚧 Course video streaming
 - 🚧 Mobile responsive optimization
-- 🚧 Unit and integration test suites
 
 ---
 
@@ -143,10 +141,10 @@ An enterprise LMS featuring three portal roles (Admin, Trainer, Student), a micr
 | **Containerization** | Docker Compose | — | Multi-service orchestration |
 | **Build Tool** | Maven | 3.9.6 | Java dependency management |
 | **Password Hashing** | BCrypt | — | Password verification in User Service |
-| **Authentication** | JWT | Configurable; 30-minute default | Token issuance and validation on selected User Service endpoints |
-| **AI API** | Groq | `openai/gpt-oss-120b` | Student chat and assessment-description generation |
+| **Authentication** | JWT (HMAC-SHA256) | Configurable; 60-minute default | Issued by User Service; globally verified by API Gateway (`JwtAuthGatewayFilter` + `AuthStateValidator`) |
+| **AI API** | Groq | `openai/gpt-oss-120b` | Server-side Student Study Bot (`/api/v1/chat`) and AI completion proxy (`/api/v1/assessments/ai/complete`) |
 
-> **AI key note:** `GROQ_API_KEY` is used for backend AI calls. Existing browser-side AI helpers also use `VITE_GROQ_API_KEY`, which is exposed in the client bundle and is not a server-side secret. The Study Bot uses the server-side key. Do not commit actual key or password values.
+> **AI key note:** `GROQ_API_KEY` is configured strictly on the backend (`user-service` and `assessment-service`). No Groq API key is exposed in the frontend bundle. Do not commit actual key or password values.
 
 ---
 
@@ -154,7 +152,7 @@ An enterprise LMS featuring three portal roles (Admin, Trainer, Student), a micr
 
 ### System Overview
 
-The application follows a **microservices architecture** with an API Gateway for LMS REST routing and CORS. The Gateway routes by path but does not globally validate JWTs. Selected User Service endpoints perform their own token/role checks. Existing browser-side AI helpers call Groq directly; the Student Study Bot routes through the Gateway to User Service.
+The application follows a **microservices architecture** with a reactive **API Gateway** (`JwtAuthGatewayFilter` + `RouteRolePolicy`) as the single security perimeter. Every external request has client-supplied identity headers stripped, its Bearer JWT cryptographically verified, live account state (`active`, `tokenVersion`) checked via `AuthStateValidator`, and role permissions enforced before forwarding verified `X-User-*` headers downstream. All Groq AI calls run server-side through the Gateway.
 
 ```mermaid
 flowchart LR
@@ -222,14 +220,15 @@ sequenceDiagram
     participant U as User Service ChatController
     participant AI as Groq API
     UI->>G: POST /api/v1/chat + Bearer JWT
-    G->>U: Route /api/v1/chat (forward header)
-    U->>U: Validate JWT, STUDENT role, and request bounds
+    G->>G: Strip spoofed headers, verify JWT, check AuthStateValidator & STUDENT role
+    G->>U: Route /api/v1/chat (inject verified X-User-* headers)
+    U->>U: Validate request bounds
     U->>AI: Send conversation + fixed system prompt
     AI-->>U: General study response
     U-->>UI: Reply
 ```
 
-The Gateway performs path routing/CORS only; it is not a global JWT filter. `fetchApi` sends `Authorization: Bearer <JWT>` when `lms_token` is present and retains the existing `X-Tenant-Id` and `X-User-Id` headers; this does not secure APIs that do not validate the token. The chatbot does not fetch course lessons or student profile records. User-submitted conversation messages are sent to Groq.
+`JwtAuthGatewayFilter` enforces JWT validation and `RouteRolePolicy` RBAC globally on the Gateway; `fetchApi` sends `Authorization: Bearer <JWT>` when `lms_token` is present and never relies on client-supplied identity headers. The chatbot does not fetch course lessons or student profile records. User-submitted conversation messages are sent to Groq via the server-side `GROQ_API_KEY`.
 
 ---
 

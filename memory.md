@@ -25,8 +25,8 @@
 | Backend - Batch Service | 100% | Full CRUD for batches |
 | Backend - Assessment Service | 95% | Assessments, submissions, drafts, AI desc gen all working |
 | Backend - Course Service | 90% | Courses, categories, modules, submodules, content, enrollment, progress |
-| Backend - API Gateway | 100% | Routing all services at port 8080 |
-| Auth | 0% NOT IMPLEMENTED | Login uses email-matching against DB data. JWT/IAM is future work |
+| Backend - API Gateway | 100% | Routing, CORS, `JwtAuthGatewayFilter`, `RouteRolePolicy` RBAC, `AuthStateValidator` at port 8080 |
+| Auth | 100% REAL | BCrypt + HMAC-SHA256 JWT (`JwtTokenService`), `tokenVersion` revocation, Gateway + service-level RBAC |
 | Database | Working | PostgreSQL via Docker; Hibernate auto-DDL creates schema |
 
 **Product Vision** (from code comments):
@@ -77,16 +77,15 @@
 ### Auth
 | Property | Value |
 |---|---|
-| Current | FAKE: LMSContext.login() finds user by email. No password. No JWT. |
-| Session | localStorage.setItem("session", JSON.stringify(currentUser)) |
-| Future Plan | API Gateway IAM service with JWT. X-User-Id header already propagated as placeholder |
+| Current | REAL: BCrypt password verification (`AuthService`), HMAC-SHA256 JWT (`JwtTokenService`), Gateway enforcement (`JwtAuthGatewayFilter` + `RouteRolePolicy` + `AuthStateValidator`) |
+| Session | `lms_token` JWT stored in `sessionStorage`/`localStorage`; `tokenVersion` invalidates stale sessions on password change/reset |
+| Production Flag | `LMS_QUICK_ACCESS_ENABLED=false` disables `/api/v1/auth/demo-accounts` (`404`) |
 
 ### Third-Party Services
 | Service | Purpose | Config |
 |---|---|---|
 | Cloudinary | Image/video/document upload for course content | VITE_CLOUDINARY_CLOUD_NAME, VITE_CLOUDINARY_UPLOAD_PRESET |
-| Google Generative AI | AI features | Used via Groq API key |
-| Groq API | LLM inference for AI description generator | VITE_GROQ_API_KEY |
+| Groq API | Server-side LLM inference for Study Bot (`user-service`) and AI completion proxy (`assessment-service`) | `GROQ_API_KEY` (backend only; never in client bundle) |
 
 ### DevOps
 | Property | Value |

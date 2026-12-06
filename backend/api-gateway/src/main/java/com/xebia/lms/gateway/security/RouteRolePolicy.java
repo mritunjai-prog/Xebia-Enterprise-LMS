@@ -108,6 +108,7 @@ public final class RouteRolePolicy {
             new Rule(HttpMethod.GET, "/api/v1/assessments", TEACHER_ADMIN),    // full payload incl. answer keys
             new Rule(HttpMethod.GET, "/api/v1/assessments/*/details", TEACHER_ADMIN),
             new Rule(HttpMethod.GET, "/api/v1/assessments/*/report", TEACHER_ADMIN),
+            new Rule(HttpMethod.POST, "/api/v1/assessments/ai/complete", ANY_AUTHENTICATED),
             new Rule(null, "/api/v1/assessments/**", TEACHER_ADMIN),           // create/update/delete + /ai/**
 
             // ---- Submissions -------------------------------------------------
@@ -163,7 +164,7 @@ public final class RouteRolePolicy {
             return true;
         }
         if (pattern.endsWith("/**")) {
-            String prefix = pattern.substring(0, pattern.length() - 2); // "/api/x"
+            String prefix = pattern.substring(0, pattern.length() - 3); // "/api/x"
             return path.equals(prefix) || path.startsWith(prefix + "/");
         }
         if (pattern.contains("/*")) {

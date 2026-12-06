@@ -3,7 +3,7 @@
 **Prepared:** 28 September 2026  
 **Method:** source-code inspection of the current workspace. This is not a fresh deployed-browser/E2E test. I cite file paths and distinguish confirmed behavior from inference. No credentials or secret values are included.
 
-> **Important:** the repository’s older `README.md`, `ARCHITECTURE.md`, and `API.md` contain descriptions of earlier/simplified versions. When those disagree with the current source, this guide follows the current source. In particular, the current landing-page login is not JWT/password authentication.
+> **Updated Auth & AI Architecture:** Authentication is **real, backend-enforced BCrypt + HMAC-SHA256 JWT** (`user-service` issues tokens via `JwtTokenService`; `api-gateway` enforces `JwtAuthGatewayFilter`, `AuthStateValidator` `tokenVersion` checks, and `RouteRolePolicy` RBAC on every request). All Groq AI calls run **server-side** (`user-service` `ChatController` and `assessment-service` `AIController`); no Groq API key ships in the frontend bundle. `LMS_QUICK_ACCESS_ENABLED` is `false` in production (`render.yaml`).
 
 ---
 
@@ -38,7 +38,7 @@ It centralizes learning content and the operational workflow around it: create a
 | `src/features/student/` | Student dashboard components/charts and some mock data. |
 | `src/context/LMSContext.jsx` | Shared client state, hydration, demo login, assessment and submission workflows. |
 | `src/services/api.js` | Frontend fetch wrapper and service objects mapping UI operations to REST paths. |
-| `src/services/aiService.js`, `src/utils/aiService.js` | Browser-side AI calls for course/event text, assessment generation/evaluation and coding help. |
+| `src/services/aiService.js`, `src/utils/aiService.js` | Frontend AI helpers proxied through `/api/v1/assessments/ai/complete` (server-side Groq key). |
 | `backend/api-gateway/` | Spring Cloud Gateway entry point and route map. |
 | `backend/course-service/` | Courses, curriculum, enrollments and learning progress. |
 | `backend/user-service/` | User records, feedback and notifications. |
@@ -84,7 +84,7 @@ The gateway/course modules inherit the root Spring Boot 3.3.6 / Spring Cloud 202
 
 ### External services found in source
 
-- **Groq:** browser-side `fetch` to `https://api.groq.com/openai/v1/chat/completions`; model configured in source is `openai/gpt-oss-120b`.
+- **Groq:** server-side inference in `user-service` (`ChatController`) and `assessment-service` (`AIController` -> `/api/v1/assessments/ai/complete`); model configured in source is `openai/gpt-oss-120b`. No Groq key ships in the browser bundle.
 - **Cloudinary:** browser-side uploads in the course content manager using Vite cloud-name/upload-preset variables.
 - **Google Fonts** and external media/document embeds (Google Docs viewer/YouTube) appear in UI code.
 - `@google/generative-ai` is a dependency, but a source search found no active usage of that SDK in `src/`; do not assume it is part of an active workflow without more verification.
